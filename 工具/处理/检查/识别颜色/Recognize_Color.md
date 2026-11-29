@@ -5,7 +5,7 @@
 > **官方手册**：[中文手册 `recognize_color.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Processing/Checking/recognize_color.html) | [英文手册 `recognize_color.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/en-us/Content/Tool_reference/Processing/Checking/recognize_color.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Recognize_color/recognize_color.html)  
 > **对照审查基准**：[`Recognize_Color.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/检查/识别颜色/Recognize_Color.md)  
 > **官方示例工程**：[`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) | [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp)  
-> **关联工具文档**：[`Determine_Alignment_With_Straight_Border.md`](file:///D:/Project/merlic分析/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) | [`Align_Image.md`](file:///D:/Project/merlic分析/工具/对齐/对齐图像/Align_Image.md) | [`Determine_Alignment_With_Matching.md`](file:///D:/Project/merlic分析/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)
+> **关联工具文档**：[`Determine_Alignment_With_Straight_Border.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) | [`Align_Image.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md) | [`Determine_Alignment_With_Matching.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)
 
 ---
 
@@ -28,6 +28,7 @@
 | 层级 | 组件 | 真实职责 |
 | :--- | :--- | :--- |
 | **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 启动/加载时调用 `_Info()` 读取工具版本、端口组态与 `Training` 模式标记，并调用 `_Init(ToolHandle)` 初始化工具状态字典；在编辑/加载期维护左侧训练槽列表、持久化 `<ToolTrainingData>`（`Training_Image_*.hobj`、`Training_ROI`、`Color_Name`），按需调用 `_Train_UpdateData` / `_Train_RemoveData` / `_Train` 重建分类模型；在运行期注入标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`）并把输出与 `Show_Color_Name` 标签渲染到图形窗口。 |
+| **辅助规范层** | [`MERLICHelper.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/MERLICHelper.hdpl) | 提供 `Me_add_roi_support_*`、`Me_get_roi_regions`、`Me_set_toolstate_ok/error` 等标准 ROI 解包与状态反馈契约（参考官方开放模板 [`Check_Wafer.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/tool_development/tool_templates/Check_Wafer.hdpl)）。 |
 | **工具逻辑层** | [`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool) | 负责训练数据整理与颜色模型训练（接收 `Noise_Augmentation_Factor` 扩展样本分布），并在执行期把输入 3 通道图像转至 YUV 空间，按 `Alignment_Data` 映射检索区后在 `(U, V)` 平面完成逐像素颜色分类、双阈值置信度统计及搜索区域中心输出；不负责文件序列化，也无交互式 EasyTouch 鼠标学习。 |
 
 ---
@@ -250,6 +251,10 @@ sequenceDiagram
 | [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp) | `#4 Recognize_Color`；上游 `#1 Acquire_Image_From_File` (`car_fuse/` 1024×684 RGB) + `#2 Check_Presence_With_Gray_Features` | 共 `3` 槽：`red`(4个 ROI：`paraxial_rect`/`rectangle`)、`yellow`(3个)、`blue`(3个)；存储于 `Recognize_Color_3/Training_Image_3..5.hobj` | `Noise_Augmentation_Factor = 0`；`Minimum_Score = 0.01`（默认）；`Minimum_Ratio_of_Classified_Pixels = 0.5`；`Alignment_Data` 未连线（`hidden="true"`）；`#2.Accepted_ROIs -> Detection_ROI` | 实测 `car_fuse_01.png` 耗时 `17.591 ms`；`Recognized_Color` 连入 `#5 Count colors` 统计各色保险丝数量与奇偶性 |
 
 > 注：官方容器示例 [`examples/containers/rte/data/recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/containers/rte/data/recognize_color_of_cables.mvapp) 与桌面端 `recognize_color_of_cables.mvapp` 在 `Recognize_Color` 算法参数、训练数据和逻辑上完全一致，仅将取图路径指向容器内路径 `/opt/mvtec/data/images`。
+>
+> **补充底层容器与样本核验（实测 `.mvapp` ZIP 与颜色分布）**：
+> - 对 [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) 执行归档哈希比对证实：虽然 XML 为 4 个颜色槽各挂载一份 `Recognize_Color_2/Training_Image_3..6.hobj`（`15,052,928 B`，`2448×2048` 3 平面 HOBJ），但全部 4 份与上游 `Determine_Alignment_With_Straight_Border_1/Training_Image_3.hobj` 的 **SHA-256 完全一致（`287ae7d0da42f96c...`）**，即复用同一原图时 Creator 为各槽独立保存镜像副本（对应 `01..03` UI 标注“副本属于 00”）；而上游直边对齐写入了 `serialized_item_0`（`552 B`）与 `serialized_item_1`（`541 B`），`Recognize_Color_2` 下则 **无任何 `serialized_item_*` 文件**。
+> - XML 快照中 `yellow` 匹配度最低（`0.2612`，其余三色 `0.5764~0.7166`），原因在于其训练框尺寸较宽（包含线缆表面白色反光条带，拉宽了 `(U, V)` 靠近原点 `(0, 0)` 方向的分布方差），但因有效分类像素占比高达 `89.53% >> 50%` 仍能稳定检出。
 
 ### 6.2 对照参考文档 [`Recognize_Color.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/检查/识别颜色/Recognize_Color.md) 的关键勘误
 
@@ -290,7 +295,7 @@ sequenceDiagram
 
 ### 7.2 对齐链路对比实验：不接对齐 vs 直传 `Alignment_Data` vs 串联 `Align_Image`（`cable_11.png` 实测）
 
-为验证 `Recognize_Color` 与上游对齐工具（[`Determine_Alignment_With_Straight_Border`](file:///D:/Project/merlic分析/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) / [`Align_Image`](file:///D:/Project/merlic分析/工具/对齐/对齐图像/Align_Image.md)）的协作差异，我们在倾斜/偏移测试帧 `cable_11.png` 上对比运行 4 组完整实验：
+为验证 `Recognize_Color` 与上游对齐工具（[`Determine_Alignment_With_Straight_Border`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) / [`Align_Image`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md)）的协作差异，我们在倾斜/偏移测试帧 `cable_11.png` 上对比运行 4 组完整实验：
 
 #### 图 8：不输入 `Alignment_Data`（单位阵 `[1,0,0,0,1,0]`）直接运行倾斜图 `cable_11.png`
 
@@ -323,14 +328,14 @@ sequenceDiagram
 
 2. **与【确定与直线边缘对齐】、【通过匹配确定对齐】、【对齐图像】是什么关系？**
    - 三者分工为**“位姿求解 →（直接矩阵传参 或 整图旋正）→ 颜色检测”**：
-     - [`Determine_Alignment_With_Straight_Border`](file:///D:/Project/merlic分析/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 与 [`Determine_Alignment_With_Matching`](file:///D:/Project/merlic分析/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md) 负责从图像中求解当前工件相对参考姿态的二维刚体变换矩阵 **`Alignment_Data`**；
-     - [`Align_Image`](file:///D:/Project/merlic分析/工具/对齐/对齐图像/Align_Image.md) 负责将该 `Alignment_Data` **实际重采样作用到整幅像素图像上**，生成旋正后的 `Aligned_Image` 与单位阵 `Adapted_Alignment_Data = [1, 0, 0, 0, 1, 0]`，主要服务于**本身不支持 `Alignment_Data` 端口的下游工具**（如深度学习异常检测、固定网格滤波等）；
-     - `Recognize_Color` 原生支持 `Alignment_Data` 端口，因此与 [`Align_Image`](file:///D:/Project/merlic分析/工具/对齐/对齐图像/Align_Image.md) 属于**替代关系（二选一消费上游对齐结果）而非必须串联关系**。
+     - [`Determine_Alignment_With_Straight_Border`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 与 [`Determine_Alignment_With_Matching`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md) 负责从图像中求解当前工件相对参考姿态的二维刚体变换矩阵 **`Alignment_Data`**；
+     - [`Align_Image`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md) 负责将该 `Alignment_Data` **实际重采样作用到整幅像素图像上**，生成旋正后的 `Aligned_Image` 与单位阵 `Adapted_Alignment_Data = [1, 0, 0, 0, 1, 0]`，主要服务于**本身不支持 `Alignment_Data` 端口的下游工具**（如深度学习异常检测、固定网格滤波等）；
+     - `Recognize_Color` 原生支持 `Alignment_Data` 端口，因此与 [`Align_Image`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md) 属于**替代关系（二选一消费上游对齐结果）而非必须串联关系**。
 
 3. **不输入 `Alignment_Data` 也能用吗？**
    - **可以，并非必填**。以下三类场景不需要接 `Alignment_Data`：
      1. **来料机械治具定位固定**：工件每帧位置偏差远小于检测 ROI 半径余量；
-     2. **检测区域来自上游实时动态输出**：如 [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp) 中 `Detection_ROI` 直接连接上游 [`Check_Presence_With_Gray_Features`](file:///D:/Project/merlic分析/工具/处理/检查/识别颜色/images/creator_recognize_color_upstream_roi.png) 检出的 `Accepted_ROIs`，天然随目标动态定位（见图 4）；
+     2. **检测区域来自上游实时动态输出**：如 [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp) 中 `Detection_ROI` 直接连接上游 [`Check_Presence_With_Gray_Features`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/检查/识别颜色/images/creator_recognize_color_upstream_roi.png) 检出的 `Accepted_ROIs`，天然随目标动态定位（见图 4）；
      3. **上游已经过 `Align_Image` 或 `Rotate_Image` 把图像拉正回参考坐标**：此时 `Alignment_Data` 必须断开保持单位阵 `[1, 0, 0, 0, 1, 0]`，或直接连接 `Align_Image.Adapted_Alignment_Data`。
 
 4. **先经【对齐图像】旋正后再送给【识别颜色】，和直接传入【对齐数据 + 原图】效果一样吗？**

@@ -4,7 +4,8 @@
 > **工具源文件**：[`Determine_Alignment_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Matching.mvtool)（`37,650` B，`halcon_version="26.05.0.1"`，含 **9** 个过程；`<xb>` 过程体加密）  
 > **共享依赖库**：[`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) | [`MERLICHelper.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/MERLICHelper.hdpl)  
 > **官方手册**：[中文手册 `determine_alignment_with_matching.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Alignment/determine_alignment_with_matching.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Determine_alignment_with_matching/determine_alignment_with_matching.html)  
-> **对照审查基准**：[`Determine_Alignment_With_Matching.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)
+> **对照审查基准**：[`Determine_Alignment_With_Matching.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)  
+> **匹配族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/匹配族工具关联与算法原理深度解析.md)（关联工具：[`通过匹配计数`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/计数/通过匹配计数/Count_With_Matching.md) | [`通过匹配定位`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/定位/通过匹配定位/Locate_With_Matching.md) | [`通过匹配检查存在状态`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/检查/通过匹配检查存在状态/Check_Presence_With_Matching.md)）
 
 ---
 
@@ -87,7 +88,7 @@
      - 两者**仅一个非空** $\implies$ 搜索**非空的那一个区域**（注意公式中另一方视作“空则与全图相交”，实即采用唯一指定区域，如 `check_saw_angles.mvapp` 仅设置 `ROI`）；
      - 两者**均非空** $\implies$ 官方手册说明处理 **`ROI` 与 `Processing_Region` 并集内的图像部分**（外围忽略）。
    - **注意**：`Determine_Alignment_With_Matching` 允许在运行期将上游工具生成的 `ROI` 连接到本工具的搜索 `ROI` 输入端（与 `Determine_Alignment_With_Straight_Border` 无运行期 `ROI` 端口形成鲜明对比）。
-3. **与 [`Determine_Alignment_With_Straight_Border`](file:///D:/Project/merlic分析/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 选型对比**：
+3. **与 [`Determine_Alignment_With_Straight_Border`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 选型对比**：
    - **选 `通过匹配确定对齐`**：工件具有复杂外形/独特纹理、支持 **`0°–360°` 全向大旋转**（`Orientation_Tolerance = 180`）、存在微尺度变化（`Size_Tolerance`）、需要搜索框限制（`ROI`）或黑白极性全局反转（`ignore_global_polarity`）、或在 **RGB 彩色边界极性变色下匹配**（`ignore_color_polarity`），以及能直接拦截异形混料（`Score` 跌落或 `无法找到对齐对象`）。
    - **选 `确定与直线边缘对齐`**：工件内部纹理千变万化（如不同颜色线束、多型号元器件）但外廓有两条稳定正交直边，且位移/转角落在固定搜索矩形内（耗时通常更快，`~4–15 ms`）。
 
@@ -143,6 +144,9 @@
 | **`ToolTrainingData`** | `Training_Image` / `Training_ROI` | 离线归档（`Training_Image_5.hobj`） | 仅允许 1 张训练图像；`Training_ROI` 支持多 ROI（支持 `circle`、`paraxial_rect`、`rectangle`），建议选双侧分离 ROI 提升角度稳定性。 |
 | **基本输出** | `Alignment_Data` / `Score` / `Tool_State` | **全部默认可见** | 6 元 `hom_mat2d`（参考 $\to$ 当前）；实时匹配度 `[0, 1]`；`Tool_State`（正常 `[0, Ok]`，失败 `[3; 无法找到对齐对象]`）。 |
 | **附加输出** | `Model_Edges` / `Orientation_Arrow` / `Processing_Time` | **默认隐藏（`+`）** | 已匹配对齐到当前目标上的模型 XLD 轮廓、方向指示箭头轮廓及执行耗时（ms）。 |
+| **宿主触发** | `Default_Trigger` / `Trigger_` | 宿主 `TriggerParameter` | `Default_Trigger` 触发串行下游；展开右上角 `+` 可添加可选条件输入 `Trigger_`（如接入 `Branch_On_Condition`）。 |
+
+> **`.mvtool` `<docu>` 类型细微差异注记**：`_Train_MouseMoved` 中的 `Highest_Pyramid_Level_Train` 在 `<docu>` 中声明为 `sem_type="any"`、`type_list=["integer", "string"]`（而 `_Train` 与 `_Train_MouseClicked` 声明为 `sem_type="string"`）；所有 `MouseCoordinateX/Y` 声明为 `number`（`integer`/`real`），`DataIndex` 与 `MouseButton` 声明为 `integer`。
 
 ---
 
