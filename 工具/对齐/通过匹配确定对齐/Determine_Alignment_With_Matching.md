@@ -1,20 +1,20 @@
 # `Determine_Alignment_With_Matching`（通过匹配确定对齐）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「通过匹配确定对齐」（`Determine_Alignment_With_Matching`）工具  
-> **工具源文件**：[`Determine_Alignment_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Matching.mvtool)（`37,650` B，`halcon_version="26.05.0.1"`，含 **9** 个过程；`<xb>` 过程体加密）  
-> **共享依赖库**：[`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) | [`MERLICHelper.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/MERLICHelper.hdpl)  
-> **官方手册**：[中文手册 `determine_alignment_with_matching.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Alignment/determine_alignment_with_matching.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Determine_alignment_with_matching/determine_alignment_with_matching.html)  
-> **对照审查基准**：[`Determine_Alignment_With_Matching.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)  
-> **匹配族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/匹配族工具关联与算法原理深度解析.md)（关联工具：[`通过匹配计数`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/计数/通过匹配计数/Count_With_Matching.md) | [`通过匹配定位`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/定位/通过匹配定位/Locate_With_Matching.md) | [`通过匹配检查存在状态`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/检查/通过匹配检查存在状态/Check_Presence_With_Matching.md)）
+> **分析目标**：`merlic_creator.exe` 中的「通过匹配确定对齐」（`Determine_Alignment_With_Matching`）工具  
+> **工具源文件**：`Determine_Alignment_With_Matching.mvtool`（`37,650` B，`halcon_version="26.05.0.1"`，含 **9** 个过程；`<xb>` 过程体加密）  
+> **共享依赖库**：`ToolShares.hdpl` | `MERLICHelper.hdpl`  
+> **官方手册**：`determine_alignment_with_matching.html`（中文手册 / 快速提示）  
+> **匹配族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](../../匹配族工具关联与算法原理深度解析.md)（关联工具：[`通过匹配计数`](../../处理/计数/通过匹配计数/Count_With_Matching.md) | [`通过匹配定位`](../../处理/定位/通过匹配定位/Locate_With_Matching.md) | [`通过匹配检查存在状态`](../../处理/检查/通过匹配检查存在状态/Check_Presence_With_Matching.md)）  
+> **交互与渲染机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 A：训练态独占 `_Train_Mouse*` 标定与红/绿 `Cursor`）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **`.mvtool` 与 `.hdpl` 接口元数据**：提取了 [`Determine_Alignment_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Matching.mvtool) 全部 9 个过程签名与 `<docu>` 范围约束，以及 [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 中全部 7 个 `MeShares_Matching*` 共享过程签名。
-   - **全部 11 个官方 `.mvapp` 工程持久化特征**：解析了 [`examples/mvapps/`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps)（10 个）与 [`examples/recipes/verify_chip_number.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/recipes/verify_chip_number.mvapp)（1 个）中 `merlic_program.xml` 与包内 `Training_Image_5.hobj`——确认**所有 11 个工程均无 `serialized_item_*` 文件**，仅持久化训练图像与 `Training_ROI`。
-   - **本地化与实机实验**：核验 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm) / [`tools_en_US.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_en_US.qm) 报错文本，并在 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中完成空白遮挡报错、角度容差耗时对比（`180°` vs `5°`）与灰度反转极性匹配实测。
+   - **`.mvtool` 与 `.hdpl` 接口元数据**：提取了 `Determine_Alignment_With_Matching.mvtool` 全部 9 个过程签名与 `<docu>` 范围约束，以及 `ToolShares.hdpl` 中全部 7 个 `MeShares_Matching*` 共享过程签名。
+   - **全部 11 个官方 `.mvapp` 工程持久化特征**：解析了 `examples/mvapps/`（10 个）与 `examples/recipes/verify_chip_number.mvapp`（1 个）中 `merlic_program.xml` 与包内 `Training_Image_5.hobj`——确认**所有 11 个工程均无 `serialized_item_*` 文件**，仅持久化训练图像与 `Training_ROI`。
+   - **本地化与实机实验**：核验 `tools_zh_CN.qm` / `tools_en_US.qm` 报错文本，并在 `merlic_creator.exe` 中完成空白遮挡报错、角度容差耗时对比（`180°` vs `5°`）与灰度反转极性匹配实测。
 2. **算法级推断**：
    - 结合 `Matching_Method_Train`（`shape-based` / `correlation-based`）、`MeShares_MatchingFindModel` / `MeShares_MatchingTrainHelper` 签名与手册描述，推断底层分别调用 HALCON 形状模板匹配（归一化梯度方向金字塔，`Deformation_Tolerance` / `Size_Tolerance` 仅在 `shape-based` 生效）与灰度归一化互相关匹配（NCC），再由检出的最优单实例 `(Row, Column, AngleRad)` 构造 6 元 `hom_mat2d` 刚体矩阵（含尺寸容差时带等比缩放）。
 3. **未观测 / 未知项**：
@@ -26,9 +26,9 @@
 
 | 层级 | 组件 | 核心职责 |
 | :--- | :--- | :--- |
-| **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 1. 调 `_Info` 解析可绘 ROI 类型、`+` 隐藏参数与训练模式布局；<br>2. 在打开工程时恢复 `Training_Image_5.hobj` 与 `ToolTrainingData/Training_ROI`，**自动触发 `_Train_UpdateData` + `_Train` 在内存中重建模型**；<br>3. 转发训练模式画布的 `easyTouch` / `easyTouch+` 事件，并管理标准字段 `Tool_State`、`Processing_Time`、`Default_Trigger`。 |
-| **工具逻辑层** | [`Determine_Alignment_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Matching.mvtool) | 定义 9 个过程接口，负责参数校验、调用共享匹配内核与计算输出 6 元 `Alignment_Data`（**注意：不含 `_Save`、`_Load` 与 `_UpdateParams`**）。 |
-| **共享匹配内核层** | [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) | 通过 7 个共享过程提供统一模板匹配引擎：`MeShares_MatchingEstimateROI`（三色质量评估）、`MeShares_MatchingMClicked`、`MeShares_MatchingUpdateTrainData`、`MeShares_MatchingRemoveTrainData`、`MeShares_MatchingTrainHelper`、`MeShares_MatchingFindModel`（单/最大 1 实例查找：`Maximum_Number_Of_Objects`）、`MeShares_MatchingClearModel`（`_Finalize` 释放句柄）。 |
+| **宿主层** | `merlic_creator.exe` | 1. 调 `_Info` 解析可绘 ROI 类型、`+` 隐藏参数与训练模式布局；<br>2. 在打开工程时恢复 `Training_Image_5.hobj` 与 `ToolTrainingData/Training_ROI`，**自动触发 `_Train_UpdateData` + `_Train` 在内存中重建模型**；<br>3. 转发训练模式画布的 `easyTouch` / `easyTouch+` 事件（参见 [`EasyTouch 交互与渲染机制深度解析`](../../../通用/EasyTouch交互与渲染机制深度解析.md)），并管理标准字段 `Tool_State`、`Processing_Time`、`Default_Trigger`。 |
+| **工具逻辑层** | `Determine_Alignment_With_Matching.mvtool` | 定义 9 个过程接口，负责参数校验、调用共享匹配内核与计算输出 6 元 `Alignment_Data`（**注意：不含 `_Save`、`_Load` 与 `_UpdateParams`**）。 |
+| **共享匹配内核层** | `ToolShares.hdpl` | 通过 7 个共享过程提供统一模板匹配引擎：`MeShares_MatchingEstimateROI`（三色质量评估）、`MeShares_MatchingMClicked`、`MeShares_MatchingUpdateTrainData`、`MeShares_MatchingRemoveTrainData`、`MeShares_MatchingTrainHelper`、`MeShares_MatchingFindModel`（单/最大 1 实例查找：`Maximum_Number_Of_Objects`）、`MeShares_MatchingClearModel`（`_Finalize` 释放句柄）。 |
 
 > **关键发现（与 `确定与直线边缘对齐` 的重要架构差异）**：  
 > 全部 11 个官方 `.mvapp` 压缩包中均**不存在 `serialized_item_0/1` 二进制文件**——本工具不序列化编译后的形状/NCC 模型句柄到磁盘，而是只保存原图 `Training_Image_5.hobj` 与 `Training_ROI` 元组，每次打开工程时利用 `Determine_Alignment_With_Matching_Train` 实时重构模板句柄。
@@ -88,7 +88,7 @@
      - 两者**仅一个非空** $\implies$ 搜索**非空的那一个区域**（注意公式中另一方视作“空则与全图相交”，实即采用唯一指定区域，如 `check_saw_angles.mvapp` 仅设置 `ROI`）；
      - 两者**均非空** $\implies$ 官方手册说明处理 **`ROI` 与 `Processing_Region` 并集内的图像部分**（外围忽略）。
    - **注意**：`Determine_Alignment_With_Matching` 允许在运行期将上游工具生成的 `ROI` 连接到本工具的搜索 `ROI` 输入端（与 `Determine_Alignment_With_Straight_Border` 无运行期 `ROI` 端口形成鲜明对比）。
-3. **与 [`Determine_Alignment_With_Straight_Border`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 选型对比**：
+3. **与 [`Determine_Alignment_With_Straight_Border`](../确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 选型对比**：
    - **选 `通过匹配确定对齐`**：工件具有复杂外形/独特纹理、支持 **`0°–360°` 全向大旋转**（`Orientation_Tolerance = 180`）、存在微尺度变化（`Size_Tolerance`）、需要搜索框限制（`ROI`）或黑白极性全局反转（`ignore_global_polarity`）、或在 **RGB 彩色边界极性变色下匹配**（`ignore_color_polarity`），以及能直接拦截异形混料（`Score` 跌落或 `无法找到对齐对象`）。
    - **选 `确定与直线边缘对齐`**：工件内部纹理千变万化（如不同颜色线束、多型号元器件）但外廓有两条稳定正交直边，且位移/转角落在固定搜索矩形内（耗时通常更快，`~4–15 ms`）。
 
@@ -96,7 +96,7 @@
 
 ## 3. `.mvtool` 全部 9 个过程签名全集
 
-提取自 [`Determine_Alignment_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Matching.mvtool)（全部 9 个 `public` 接口；不含 `_Save`、`_Load`、`_UpdateParams`）：
+提取自 `Determine_Alignment_With_Matching.mvtool`（全部 9 个 `public` 接口；不含 `_Save`、`_Load`、`_UpdateParams`）：
 
 | # | 过程名 | `ic` / `io` → `oo` / `oc` 参数签名 | 对应 `ToolShares.hdpl` 内核 / 核心职责 |
 | :-: | :--- | :--- | :--- |
@@ -222,17 +222,17 @@ sequenceDiagram
 
 | 示例工程 | 节点 | 匹配方法 | 训练参数 (`ModelC`/`SearchC`/`Pyr`/`MinLen`/`Pol`) | 搜索参数 (`MinScore`/`OriTol`/`DefTol`/`SizeTol`) | `Alignment_Data` 转角 (`det=1`) & `Score` | XML 耗时 | 下游典型消费 |
 | :--- | :---: | :--- | :--- | :--- | :--- | ---: | :--- |
-| [`adapt_brightness_for_measuring.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/adapt_brightness_for_measuring.mvapp) | `#4` | `shape-based` | `51` / `3` / `6` / `5` / `use_polarity` | `0.71` / `33°` / `1` / `0` | `θ = -2.1713°`，`Score = 0.93`<br>（双 `rectangle` 模型 ROI） | `9.232 ms` | `#7(Measure_Circle)` |
-| [`check_bent_leads.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_bent_leads.mvapp) | `#27` | `shape-based` | `10` / `5` / `auto` / `5` / `use_polarity` | `0.5` / `20°` / `5` / `0` | `θ = +2.4174°`，`Score = 0.95` | `40.252 ms` | `#29(Check_Presence_With_Matching)` |
-| [`check_pen_parts.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_pen_parts.mvapp) | `#11` | `shape-based` | `15` / `5` / `auto` / `5` / `use_polarity` | `0.5` / `90°` / `1` / `0` | `θ = -3.9844°`，`Score = 1.0`<br>（双 `rectangle` 局部模型） | `10.157 ms` | 1 分 4 驱动 `#12–#15(Count_With_Matching)` |
-| [`check_saw_angles.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_saw_angles.mvapp) | `#54` | `shape-based` | `17.5` / `3` / `7` / `4` / `use_polarity` | `0.5` / `20°` / `1` / `0` | `θ ≈ 0.0°`，`Score = 1.0`<br>（带运行期 `ROI` 限定搜索区） | `6.716 ms` | `#55, #56(Measure_Oriented_Edge_Segment)` |
-| [`check_single_switches.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_single_switches.mvapp) | `#61` | `shape-based` | `50` / `3` / `5` / `25` / `use_polarity` | `0.6` / `20°` / `1` / `0` | `θ = -0.2301°`，`Score = 0.97` | `17.953 ms` | `#62(Align_Image)`（整图对齐） |
-| [`detect_anomalies_of_bottles.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/detect_anomalies_of_bottles.mvapp) | `#83` | `shape-based` | `16` / `3` / `6` / `5` / `use_polarity` | `0.25` / `180°` / `1` / `0` | `θ = +19.1551°`，`Score = 0.78`<br>（`circle` 模型 ROI） | `106.354 ms` | `#84(Align_Image)`（整图对齐） |
-| [`determine_circle_quality.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/determine_circle_quality.mvapp) | `#97` | `shape-based` | `10` / `5` / `auto` / `5` / `use_polarity` | `0.5` / `40°` / `1` / `0` | `θ ≈ 0.0°`，`Score = 1.0` | `9.032 ms` | `#98(Measure_Circle)` |
-| [`measure_distance_to_center_led.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_to_center_led.mvapp) | `#2` | `shape-based` | `43.5` / `3` / `6` / `35` / `use_polarity` | `0.5` / `20°` / `2` / `0` | `θ ≈ 0.0°`，`Score = 1.0`<br>（双 `paraxial_rect`） | `44.94 ms` | 1 分 6 驱动 3 个 `Locate_With_Matching` + `Measure_Parallel_Edges` 等 |
-| [`read_best_before_date_with_orientation.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/read_best_before_date_with_orientation.mvapp) | `#2` | **`correlation-based`** | `41.5` / `6` / `6` / `8` / `use_polarity` | `0.5` / `180°` / `1` / `0` | `θ = +4.5329°`，`Score = 0.6` | `11.38 ms` | `#3(Read_Text_And_Numbers_With_Deep_Learning)` |
-| [`read_text_in_3d_height_images.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/read_text_in_3d_height_images.mvapp) | `#147` | `shape-based` | `17.5` / `3` / `5` / `4` / `use_polarity` | `0.4` / `180°` / `0` / `0` | `θ ≈ 0.0°`，`Score = 1.0`<br>（上游先 `Scale_Gray_Range_To_8_Bit`） | `7.136 ms` | `#148`（缩放回接）& `#149(Read_Text_And_Numbers)` |
-| [`verify_chip_number.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/recipes/verify_chip_number.mvapp) | `#2` | `shape-based` | `35.5` / `6` / `5` / `15` / `use_polarity` | `0.5` / `20°` / `1` / `0` | `θ ≈ 0.0°`，`Score = 1.0` | `7.256 ms` | `#3` 下游检测 |
+| `adapt_brightness_for_measuring.mvapp` | `#4` | `shape-based` | `51` / `3` / `6` / `5` / `use_polarity` | `0.71` / `33°` / `1` / `0` | `θ = -2.1713°`，`Score = 0.93`<br>（双 `rectangle` 模型 ROI） | `9.232 ms` | `#7(Measure_Circle)` |
+| `check_bent_leads.mvapp` | `#27` | `shape-based` | `10` / `5` / `auto` / `5` / `use_polarity` | `0.5` / `20°` / `5` / `0` | `θ = +2.4174°`，`Score = 0.95` | `40.252 ms` | `#29(Check_Presence_With_Matching)` |
+| `check_pen_parts.mvapp` | `#11` | `shape-based` | `15` / `5` / `auto` / `5` / `use_polarity` | `0.5` / `90°` / `1` / `0` | `θ = -3.9844°`，`Score = 1.0`<br>（双 `rectangle` 局部模型） | `10.157 ms` | 1 分 4 驱动 `#12–#15(Count_With_Matching)` |
+| `check_saw_angles.mvapp` | `#54` | `shape-based` | `17.5` / `3` / `7` / `4` / `use_polarity` | `0.5` / `20°` / `1` / `0` | `θ ≈ 0.0°`，`Score = 1.0`<br>（带运行期 `ROI` 限定搜索区） | `6.716 ms` | `#55, #56(Measure_Oriented_Edge_Segment)` |
+| `check_single_switches.mvapp` | `#61` | `shape-based` | `50` / `3` / `5` / `25` / `use_polarity` | `0.6` / `20°` / `1` / `0` | `θ = -0.2301°`，`Score = 0.97` | `17.953 ms` | `#62(Align_Image)`（整图对齐） |
+| `detect_anomalies_of_bottles.mvapp` | `#83` | `shape-based` | `16` / `3` / `6` / `5` / `use_polarity` | `0.25` / `180°` / `1` / `0` | `θ = +19.1551°`，`Score = 0.78`<br>（`circle` 模型 ROI） | `106.354 ms` | `#84(Align_Image)`（整图对齐） |
+| `determine_circle_quality.mvapp` | `#97` | `shape-based` | `10` / `5` / `auto` / `5` / `use_polarity` | `0.5` / `40°` / `1` / `0` | `θ ≈ 0.0°`，`Score = 1.0` | `9.032 ms` | `#98(Measure_Circle)` |
+| `measure_distance_to_center_led.mvapp` | `#2` | `shape-based` | `43.5` / `3` / `6` / `35` / `use_polarity` | `0.5` / `20°` / `2` / `0` | `θ ≈ 0.0°`，`Score = 1.0`<br>（双 `paraxial_rect`） | `44.94 ms` | 1 分 6 驱动 3 个 `Locate_With_Matching` + `Measure_Parallel_Edges` 等 |
+| `read_best_before_date_with_orientation.mvapp` | `#2` | **`correlation-based`** | `41.5` / `6` / `6` / `8` / `use_polarity` | `0.5` / `180°` / `1` / `0` | `θ = +4.5329°`，`Score = 0.6` | `11.38 ms` | `#3(Read_Text_And_Numbers_With_Deep_Learning)` |
+| `read_text_in_3d_height_images.mvapp` | `#147` | `shape-based` | `17.5` / `3` / `5` / `4` / `use_polarity` | `0.4` / `180°` / `0` / `0` | `θ ≈ 0.0°`，`Score = 1.0`<br>（上游先 `Scale_Gray_Range_To_8_Bit`） | `7.136 ms` | `#148`（缩放回接）& `#149(Read_Text_And_Numbers)` |
+| `verify_chip_number.mvapp` | `#2` | `shape-based` | `35.5` / `6` / `5` / `15` / `use_polarity` | `0.5` / `20°` / `1` / `0` | `θ ≈ 0.0°`，`Score = 1.0` | `7.256 ms` | `#3` 下游检测 |
 
 ### 6.2 多工程与多算法真实界面对照
 
@@ -258,7 +258,7 @@ sequenceDiagram
 
 ## 7. 原参考文档纠偏清单与异常/边界行为实测
 
-### 7.1 对原 [`Determine_Alignment_With_Matching.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md) 的修正说明
+### 7.1 对历史参考表述的修正说明
 
 | 原文档位置 | 原文问题 | 修正后事实 |
 | :--- | :--- | :--- |

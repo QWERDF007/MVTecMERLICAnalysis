@@ -1,18 +1,18 @@
 # `Align_Image`（对齐图像）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「对齐图像」（`Align_Image`）工具  
-> **工具源文件**：[`Align_Image.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Align_Image.mvtool)（`5,556` B，`halcon_version="26.05.0.1"`，仅含 **2** 个过程；`<xb>` 过程体加密）  
-> **官方手册**：[中文手册 `align_image.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Alignment/align_image.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Align_image/align_image.html)  
-> **对照审查基准**：[`Align_Image.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/对齐图像/Align_Image.md)
+> **分析目标**：`merlic_creator.exe` 中的「对齐图像」（`Align_Image`）工具  
+> **工具源文件**：`Align_Image.mvtool`（`5,556` B，`halcon_version="26.05.0.1"`，仅含 **2** 个过程；`<xb>` 过程体加密）  
+> **官方手册**：`align_image.html`（中文手册 / 快速提示）  
+> **关联架构机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../通用/EasyTouch交互与渲染机制深度解析.md)（非交互纯变换节点，对比下游无 `Alignment_Data` 兼容分工）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **PE 宿主架构（REA CLI）**：已在对 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 的分析中证实其通过 `hdevenginecpp.dll` + `halconcpp.dll` 调度 `.mvtool` 过程。
-   - **`.mvtool` 真实结构**：[`Align_Image.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Align_Image.mvtool) 全文仅 **116** 行，**仅导出 `Align_Image` 与 `Align_Image_Info` 2 个过程**（**不存在 `_Init`、`_Train*`、`_Save`、`_Load` 或 `_UpdateParams`**）。
-   - **`.mvapp` 工程与实机测试**：提取 [`check_single_switches.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_single_switches.mvapp) 与 [`detect_anomalies_of_bottles.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/detect_anomalies_of_bottles.mvapp) 的 `merlic_program.xml`，并在 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中实测了空矩阵直通、上游报错传播、畸形矩阵 `[1.0, 2.0]` 报错（`[100; 执行对齐转换时出错。]`）以及 RGB 彩色图像重采样输出。
+   - **PE 宿主架构（REA CLI）**：已在对 `merlic_creator.exe` 的分析中证实其通过 `hdevenginecpp.dll` + `halconcpp.dll` 调度 `.mvtool` 过程。
+   - **`.mvtool` 真实结构**：`Align_Image.mvtool` 全文仅 **116** 行，**仅导出 `Align_Image` 与 `Align_Image_Info` 2 个过程**（**不存在 `_Init`、`_Train*`、`_Save`、`_Load` 或 `_UpdateParams`**）。
+   - **`.mvapp` 工程与实机测试**：提取 `check_single_switches.mvapp` 与 `detect_anomalies_of_bottles.mvapp` 的 `merlic_program.xml`，并在 `merlic_creator.exe` 中实测了空矩阵直通、上游报错传播、畸形矩阵 `[1.0, 2.0]` 报错（`[100; 执行对齐转换时出错。]`）以及 RGB 彩色图像重采样输出。
 2. **算法级推断**：
    - 基于过程签名、`Alignment_Data`（`参考坐标 -> 当前坐标` 刚体矩阵）与实测黑色边缘填充/`Adapted_Alignment_Data = [1,0,0,0,1,0]` 结果，推断内部在 `|Alignment_Data| == 0` 时直接原图透传，否则按 `Alignment_Data` 对输入图像执行整图仿射逆向重采样（等价 HALCON `affine_trans_image` 族），并输出单位矩阵作为 `Adapted_Alignment_Data`。
 3. **未观测 / 未知项**：
@@ -24,8 +24,8 @@
 
 | 层级 | 组件 | 真实职责 |
 | :--- | :--- | :--- |
-| **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 调用 `Align_Image_Info` 获取版本/配置元数据；管理标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger`/`Trigger_`）；运行期把上游（如 `通过匹配确定对齐` / `确定与直线边缘对齐` / `旋转图像`）的 `Alignment_Data` 传入 `Align_Image`。**不调用也不存在 `Align_Image_Init`**。 |
-| **工具逻辑层** | [`Align_Image.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Align_Image.mvtool) | 极简纯变换算子封装：无训练状态、无离线序列化、无 ROI 绘制需求（`_Info` 未启用训练模式与额外 ROI 工具）。 |
+| **宿主层** | `merlic_creator.exe` | 调用 `Align_Image_Info` 获取版本/配置元数据；管理标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger`/`Trigger_`）；运行期把上游（如 `通过匹配确定对齐` / `确定与直线边缘对齐` / `旋转图像`）的 `Alignment_Data` 传入 `Align_Image`。**不调用也不存在 `Align_Image_Init`**。 |
+| **工具逻辑层** | `Align_Image.mvtool` | 极简纯变换算子封装：无训练状态、无离线序列化、无 ROI 绘制需求（`_Info` 未启用训练模式与额外 ROI 工具）。 |
 
 ---
 
@@ -77,14 +77,14 @@
 ![Align_Image 处理 2448x2048 RGB 彩色图像保留全彩色通道的实景图](./images/creator_align_image_rgb_warp.png)
 
 4. **何时必须用 `Align_Image`？何时不要用？**
-   - **必须使用**：下游节点**本身不支持 `Alignment_Data` 输入**（如 [`Detect_Anomalies`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/detect_anomalies_of_bottles.mvapp)、部分灰度对比/深度学习检测或固定方向滤波器），必须把工件图像本身摆正后才能喂入网络或对比模板。
+   - **必须使用**：下游节点**本身不支持 `Alignment_Data` 输入**（如 `Detect_Anomalies`、部分灰度对比/深度学习检测或固定方向滤波器），必须把工件图像本身摆正后才能喂入网络或对比模板。
    - **尽量避免**：若下游节点（如 `Recognize_Color`、`Measure_Circle`、`Read_Text_And_Numbers`）原生支持 `Alignment_Data` 端口，直接传矩阵让 ROI 随动可避免每帧重采样全图像素的耗时与插值模糊损失（`2448×2048 RGB` 重采样耗时 `~4 ms`，且旋转插值会轻微平滑边缘锐度）。
 
 ---
 
 ## 3. `.mvtool` 全部 2 个过程签名全集
 
-提取自 [`Align_Image.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Align_Image.mvtool)（仅 2 个 `public` 过程，无 `_Init`、无本地过程）：
+提取自 `Align_Image.mvtool`（仅 2 个 `public` 过程，无 `_Init`、无本地过程）：
 
 | # | 过程名 | 作用域 | 精确参数签名（`ic` / `io` → `oo` / `oc`） | 核心职责 |
 | :-: | :--- | :---: | :--- | :--- |
@@ -166,24 +166,24 @@ sequenceDiagram
 
 ## 6. 官方示例工程实测配置汇总
 
-以下数据均提取自 [`examples/mvapps/`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps) 中全部 **2** 个使用 `Align_Image` 的官方 `.mvapp` 内 `merlic_program.xml`：
+以下数据均提取自 `examples/mvapps/` 中全部 **2** 个使用 `Align_Image` 的官方 `.mvapp` 内 `merlic_program.xml`：
 
 | 示例工程 | 节点 ID | 上游 `Alignment_Data` 实测值与转角 | `Adapted_Alignment_Data` | XML 耗时 (`ms`) | 实机实测耗时 (`ms`) | 下游消费者 |
 | :--- | :---: | :--- | :--- | ---: | ---: | :--- |
-| [`check_single_switches.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_single_switches.mvapp) | `#62` | `[0.999992, 0.004015, 11.759327, -0.004015, 0.999992, -2.975956]`<br>转角 `θ = -0.2301°`，`det = 1.000000` | `[1.0, 0.0, 0.0, 0.0, 1.0, 0.0]` | `1.552` | `0.551` | `#63(Check_Presence_With_Gray_Features).Image` |
-| [`detect_anomalies_of_bottles.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/detect_anomalies_of_bottles.mvapp) | `#84` | `[0.944634, -0.328127, 209.419765, 0.328127, 0.944634, -175.143617]`<br>转角 `θ = +19.1551°`，`det = 1.000000` | `[1.0, 0.0, 0.0, 0.0, 1.0, 0.0]` | `3.374` | `1.258` | `#85(Detect_Anomalies).Image` |
+| `check_single_switches.mvapp` | `#62` | `[0.999992, 0.004015, 11.759327, -0.004015, 0.999992, -2.975956]`<br>转角 `θ = -0.2301°`，`det = 1.000000` | `[1.0, 0.0, 0.0, 0.0, 1.0, 0.0]` | `1.552` | `0.551` | `#63(Check_Presence_With_Gray_Features).Image` |
+| `detect_anomalies_of_bottles.mvapp` | `#84` | `[0.944634, -0.328127, 209.419765, 0.328127, 0.944634, -175.143617]`<br>转角 `θ = +19.1551°`，`det = 1.000000` | `[1.0, 0.0, 0.0, 0.0, 1.0, 0.0]` | `3.374` | `1.258` | `#85(Detect_Anomalies).Image` |
 
 ---
 
-## 7. 原参考文档纠偏清单与异常处理实测
+## 7. 历史误区修正清单与异常处理实测
 
-### 7.1 对原 [`Align_Image.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/对齐图像/Align_Image.md) 的修正说明
+### 7.1 对历史参考表述的修正说明
 
-| 原文档位置 | 原文问题 | 修正后事实 |
+| 原参考位置 | 原文问题 | 修正后事实 |
 | :--- | :--- | :--- |
-| 第 4.2 节第 94 行 & 第 6 节第 131 行 | 时序图中调用 `Align_Image_Init(ToolHandle)` | **虚构过程**：[`Align_Image.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Align_Image.mvtool) 中**并不存在 `Align_Image_Init`**，全文仅 2 个过程（`Align_Image` 与 `Align_Image_Info`）。 |
-| 第 3 节第 57 行 & 第 6 节第 135 行 | 称*“刚体对齐免重采样机制 / 自动随动变换搜索区且免整图重采样”* | **核心概念完全相反（模板误复制）**：`Align_Image` **本身就是整图重采样工具**，没有搜索 ROI，反而是专门为了把整张图像物理旋转/平移后输出给不支持 ROI 随动的下游节点。 |
-| 第 3 节第 56 行 | 称*“官方工具开发模板 `Check_Wafer.hdpl` 中的分支逻辑直接验证了……整图 `affine_trans_image`”* | **失实引用**：核查 [`Check_Wafer.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/tool_development/tool_templates/Check_Wafer.hdpl) 全部 204 行源码可知，该模板根本未调用 `affine_trans_image`，其 `AlignmentData` 形参只是接口占位符。 |
+| 时序图阶段 | 时序图中调用 `Align_Image_Init(ToolHandle)` | **虚构过程**：`Align_Image.mvtool` 中**并不存在 `Align_Image_Init`**，全文仅 2 个过程（`Align_Image` 与 `Align_Image_Info`）。 |
+| 原理解析阶段 | 称*“刚体对齐免重采样机制 / 自动随动变换搜索区且免整图重采样”* | **核心概念完全相反（模板误复制）**：`Align_Image` **本身就是整图重采样工具**，没有搜索 ROI，反而是专门为了把整张图像物理旋转/平移后输出给不支持 ROI 随动的下游节点。 |
+| 模板引用部分 | 称*“官方工具开发模板 `Check_Wafer.hdpl` 中的分支逻辑直接验证了……整图 `affine_trans_image`”* | **失实引用**：核查 `Check_Wafer.hdpl` 全部 204 行源码可知，该模板根本未调用 `affine_trans_image`，其 `AlignmentData` 形参只是接口占位符。 |
 | 端口文档 | 未解决 `.mvtool` `<multichannel>false</multichannel>` 与手册 RGB 描述间的矛盾，且未实测空输入与错误码 | 已通过 `cable_11.png` RGB 实测证实 **`Aligned_Image` 保留全彩色通道**；同时实测出空输入直通机制与错矩阵错误码 `[100; 执行对齐转换时出错。]`。 |
 
 ### 7.2 边界异常行为实测矩阵（`merlic_creator.exe` 实机验证）

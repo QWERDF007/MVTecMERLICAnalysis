@@ -1,19 +1,19 @@
 # `Check_Presence_With_Matching`（通过匹配检查存在状态）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「通过匹配检查存在状态」（`Check_Presence_With_Matching`）工具  
-> **工具源文件**：[`Check_Presence_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Check_Presence_With_Matching.mvtool)（`41,555` B，`halcon_version="26.05.0.1"`，含 **11** 个过程：8 `public` + 3 `local`；`<xb>` 过程体加密）  
-> **官方手册**：[中文手册 `check_presence_with_matching.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Processing/Checking/check_presence_with_matching.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Check_presence_with_matching/check_presence_with_matching.html)  
-> **对照审查基准**：[`Check_Presence_With_Matching.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/检查/通过匹配检查存在状态/Check_Presence_With_Matching.md)  
-> **官方示例工程**：[`check_bent_leads.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_bent_leads.mvapp)  
-> **家族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/匹配族工具关联与算法原理深度解析.md)
+> **分析目标**：`merlic_creator.exe` 中的「通过匹配检查存在状态」（`Check_Presence_With_Matching`）工具  
+> **工具源文件**：`Check_Presence_With_Matching.mvtool`（`41,555` B，`halcon_version="26.05.0.1"`，含 **11** 个过程：8 `public` + 3 `local`；`<xb>` 过程体加密）  
+> **官方手册**：`check_presence_with_matching.html`（中文手册 / 快速提示）  
+> **官方示例工程**：`check_bent_leads.mvapp`  
+> **家族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](../../../匹配族工具关联与算法原理深度解析.md)  
+> **交互与训练机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 C：无鼠标钩子，含手册文案偏差澄清）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **架构异构性**：不同于同家族其余 3 个基于 `ToolShares.hdpl`（`MeShares_Matching*`）的 9 过程工具，[`Check_Presence_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Check_Presence_With_Matching.mvtool) 独立实现了 **11** 个过程（8 个 `public` + 3 个 `access="local"` 内部过程：`_ClearModel`、`_InsertObj`、`_RemoveObj`），**独有 `_UpdateParams`（用于 `Calibration_Data` 联动），且不支持 `easyTouch`（无 `_MouseMoved`/`_MouseClicked`）**。
-   - **REA 二进制与本地化取证（`rea@6.10.1`）**：结合 [`halcon.dll`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/halcon.dll)（SHA-256 `91678330...`）内 `find_ncc_model` / `find_shape_model` / `max_deformation` 符号及 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm) 内独有状态串（`A training image for 'object model' already exists.`、`Could not find the specified number of reference positions.`、`Reference positions have been set outside the training mode but they do not contain data of type 'point'.`），实证其内部包含“双训练图状态机”与 `point` ROI 强校验。
+   - **架构异构性**：不同于同家族其余 3 个基于 `ToolShares.hdpl`（`MeShares_Matching*`）的 9 过程工具，`Check_Presence_With_Matching.mvtool` 独立实现了 **11** 个过程（8 个 `public` + 3 个 `access="local"` 内部过程：`_ClearModel`、`_InsertObj`、`_RemoveObj`），**独有 `_UpdateParams`（用于 `Calibration_Data` 联动），且不支持 `easyTouch`（无 `_MouseMoved`/`_MouseClicked`，参见 [`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)）**。
+   - **REA 二进制与本地化取证（`rea@6.10.1`）**：结合 `halcon.dll`（SHA-256 `91678330...`）内 `find_ncc_model` / `find_shape_model` / `max_deformation` 符号及 `tools_zh_CN.qm` 内独有状态串（`A training image for 'object model' already exists.`、`Could not find the specified number of reference positions.`、`Reference positions have been set outside the training mode but they do not contain data of type 'point'.`），实证其内部包含“双训练图状态机”与 `point` ROI 强校验。
    - **`.mvapp` 与 Creator 实机实证**：提取 `check_bent_leads.mvapp` 可知训练同时保存 **`Training_Image_5.hobj`（`Mode='object_model'`）与 `Training_Image_6.hobj`（`Mode='reference_positions'`）**（零个 `serialized_item_*`），`Reference_Positions` 存有 25 个点 ROI，而 `bent_leads_03.png` 实测 `Object_Accepted` 为 `25` 项（含 `0`）但 **`Absolute_Distance` 与 `Relative_Distance` 在 `Failed_Processing='ignore'` 下仅剩 `24` 项**！同时实测了 `Maximum_Distance = 0.65`（`Relative_Distance = 0.42055 / 0.65 = 0.64700`）与 `Maximum_Distance = 25.0`（`0.42055 / 25.0 = 0.01682` 且 `All_Objects_Accepted` 误翻为 `1`）。
 2. **算法级推断**：
    - 推断工具在训练期由 `object_model` ROI 构建单个形状/相关性模型并在 `reference_positions` 图上运行高精度搜索以固化 1..100 个点位中心（或直接接收上游 `Reference_Positions` 点 ROI）；在执行期先以 `Alignment_Data` 仿射变换各预期参考点，再在各点周围搜索满足 `Minimum_Score`、`Deformation_Tolerance`、`Maximum_Overlap` 的候选，并与各点作最近邻距离 $d_i$ 比对以划分三态轮廓（`Accepted` / `Rejected` / `Ambiguous`）。
@@ -26,8 +26,8 @@
 
 | 层级 | 组件 | 真实职责 |
 | :--- | :--- | :--- |
-| **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 调 `_Info` 解析双槽训练布局（`object_model` / `reference_positions` / `not_used`）；参数或 `Calibration_Data` 连线改变时触发 `_UpdateParams`；打开工程时先后传入 `Training_Image_5/6.hobj` 与 `Mode` 调 `_Train_UpdateData` + `_Train` 重建模型并回填 `Reference_Positions_Out`（**无 `serialized_item_*`**）。 |
-| **工具逻辑层** | [`Check_Presence_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Check_Presence_With_Matching.mvtool) | **不依赖 `ToolShares` 外部 `MeShares_Matching*`**（拥有独立 3 个 `local` 辅助过程 `_ClearModel`、`_InsertObj`、`_RemoveObj` 用于管护多个训练图像数组与模型句柄）；区分训练阶段容差（`*_Train`）与运行阶段容差（`Maximum_Distance` 等）。 |
+| **宿主层** | `merlic_creator.exe` | 调 `_Info` 解析双槽训练布局（`object_model` / `reference_positions` / `not_used`）；参数或 `Calibration_Data` 连线改变时触发 `_UpdateParams`；打开工程时先后传入 `Training_Image_5/6.hobj` 与 `Mode` 调 `_Train_UpdateData` + `_Train` 重建模型并回填 `Reference_Positions_Out`（**无 `serialized_item_*`**）。 |
+| **工具逻辑层** | `Check_Presence_With_Matching.mvtool` | **不依赖 `ToolShares` 外部 `MeShares_Matching*`**（拥有独立 3 个 `local` 辅助过程 `_ClearModel`、`_InsertObj`、`_RemoveObj` 用于管护多个训练图像数组与模型句柄）；区分训练阶段容差（`*_Train`）与运行阶段容差（`Maximum_Distance` 等）。 |
 
 ---
 
@@ -93,7 +93,7 @@
 
 ## 3. `.mvtool` 全部 11 个过程签名全集
 
-提取自 [`Check_Presence_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Check_Presence_With_Matching.mvtool)（`8` 个 `public` + `3` 个 `local` 过程，无 `easyTouch` 过程）：
+提取自 `Check_Presence_With_Matching.mvtool`（`8` 个 `public` + `3` 个 `local` 过程，无 `easyTouch` 过程，详见 [`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)）：
 
 | # | 过程名 | 作用域 | 精确参数签名（`io` / `ic` → `oo` / `oc`） | 核心职责 |
 | :-: | :--- | :---: | :--- | :--- |
@@ -194,9 +194,9 @@ sequenceDiagram
 
 ## 6. 示例配置总结与对照原参考文档勘误
 
-- **示例工程实测（[`check_bent_leads.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_bent_leads.mvapp)）**：由 `#27 Determine_Alignment_With_Matching`（`shape-based` 对齐外壳，`40.252 ms`）与 `#28 Evaluate_Expression`（`Create Maximum Distance Parameter`，限幅 `[0, 10]` px 为前端滑块桥接 `Maximum_Distance = 3.0`）共同驱动 `#29 Check_Presence_With_Matching`（`correlation-based`，`72.680 ms`）。
+- **示例工程实测（`check_bent_leads.mvapp`）**：由 `#27 Determine_Alignment_With_Matching`（`shape-based` 对齐外壳，`40.252 ms`）与 `#28 Evaluate_Expression`（`Create Maximum Distance Parameter`，限幅 `[0, 10]` px 为前端滑块桥接 `Maximum_Distance = 3.0`）共同驱动 `#29 Check_Presence_With_Matching`（`correlation-based`，`72.680 ms`）。
   - **XML 实测 `ignore` 下标错位实证（第 16 号引脚 `Pin #16`）**：在 `bent_leads_03.png` 保存快照中，第 16 号参考点 `Reference_Positions[15]` 位于 `(Row=433.70, Col=648.52)`，对应 `Object_Accepted[15] = 0`（拒识）；因 `Failed_Processing = 'ignore'` 直接跳过了该未匹配点，导致 **`Absolute_Distance` 与 `Relative_Distance` 仅返回 24 个元素**，其中 **`Absolute_Distance[15] = 0.47389856 px`** 实际对应的是第 17 号引脚（若需严格一一对应，须改用 `-1` 或 `'*'`）。
-- **对原参考文档 [`Check_Presence_With_Matching.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/检查/通过匹配检查存在状态/Check_Presence_With_Matching.md) 的关键勘误**：
+- **对历史参考表述与官方手册偏差的关键勘误**：
   1. 澄清原文档第 6 节第 208 行套话虚构的 `_Save`/`_Load` 与 `serialized_item_*`——实际持久化双训练图 `Training_Image_5.hobj` + `Training_Image_6.hobj` 加载重建；
   2. 纠正原文档“默认/折叠端口混淆”与手册 `Failed_Measurement` 拼写错位，精确区分**距离超标被拒（仍有数值距离）**与**目标彻底缺失（受 `Failed_Processing` 控制省略或占位）**；
   3. 修正原文档第 6 节第 212–213 行重复复制文字与失效配图路径，补充实机双槽位训练视图、全生命周期时序图及 `Maximum_Distance` 极限调参实证。

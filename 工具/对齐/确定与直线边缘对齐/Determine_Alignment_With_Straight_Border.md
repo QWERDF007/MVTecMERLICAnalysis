@@ -1,20 +1,20 @@
 # `Determine_Alignment_With_Straight_Border`（确定与直线边缘对齐）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「确定与直线边缘对齐」（`Determine_Alignment_With_Straight_Border`）工具  
-> **工具源文件**：[`Determine_Alignment_With_Straight_Border.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool)（`34,604` B，`halcon_version="26.05.0.1"`，含 **12** 个过程；`<xb>` 过程体加密）  
-> **共享依赖库**：[`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) | [`MERLICHelper.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/MERLICHelper.hdpl)  
-> **官方手册**：[中文手册 `determine_alignment_with_straight_border.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Alignment/determine_alignment_with_straight_border.html) | [英文手册](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/en-us/Content/Tool_reference/Alignment/determine_alignment_with_straight_border.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Determine_alignment_with_straight_border/determine_alignment_with_straight_border.html)  
-> **对照审查基准**：[`Determine_Alignment_With_Straight_Border.md`（原分析文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md)
+> **分析目标**：`merlic_creator.exe` 中的「确定与直线边缘对齐」（`Determine_Alignment_With_Straight_Border`）工具  
+> **工具源文件**：`Determine_Alignment_With_Straight_Border.mvtool`（`34,604` B，`halcon_version="26.05.0.1"`，含 **12** 个过程；`<xb>` 过程体加密）  
+> **共享依赖库**：`ToolShares.hdpl` | `MERLICHelper.hdpl`  
+> **官方手册**：`determine_alignment_with_straight_border.html`（中英文手册 / 快速提示）  
+> **交互与渲染机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 A：`MeShares_EdgesLearnComplete` 无框选边学习与 `easyTouch+` 极性校验）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **PE 二进制分析（REA CLI）**：对 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe)（`79,586,168` B，PE32+ x86_64，SHA-256 `fa753a1ef77bd31441d1f3133a26f444c58ddcd4ba3d427c6a490da845344b77`）执行 `inspect-pe-imports`（Evidence ID `ev_f0038c499b6a694dd7d433cc648e5acd4726b4623b7640a3e878f17cee9aa592`）、`inspect-pe-resources`（`ev_be1ff984ac868f4940d269e4ecaed93339ead13e4f8438825a4f6630b397d33d`）和 `inspect-binary-hardening`（`ev_293b1ec4c7365c721f02b92192d284c43dca89363183b5c038a06360ccbea8af`），确认其带 Wibu CodeMeter AxProtector 保护节区（`__wibu00`–`__wibu0d`），导入 `Qt6*MVTec.dll`、`hdevenginecpp.dll`（81 个导出符号）、`halconcpp.dll`（191 个导出符号）、`halconc.dll`（9 个导出符号）与 `halcon.dll`（3 个导出符号）。
-   - **`.mvtool` 与 `.hdpl` 明文元数据**：提取了 [`Determine_Alignment_With_Straight_Border.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool) 全部 12 个过程的 `<interface>` 与 `<docu>`，以及 [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 中边缘学习与测量共享过程签名。
+   - **PE 二进制分析（REA CLI）**：对 `merlic_creator.exe`（`79,586,168` B，PE32+ x86_64，SHA-256 `fa753a1ef77bd31441d1f3133a26f444c58ddcd4ba3d427c6a490da845344b77`）执行 `inspect-pe-imports`（Evidence ID `ev_f0038c499b6a694dd7d433cc648e5acd4726b4623b7640a3e878f17cee9aa592`）、`inspect-pe-resources`（`ev_be1ff984ac868f4940d269e4ecaed93339ead13e4f8438825a4f6630b397d33d`）和 `inspect-binary-hardening`（`ev_293b1ec4c7365c721f02b92192d284c43dca89363183b5c038a06360ccbea8af`），确认其带 Wibu CodeMeter AxProtector 保护节区（`__wibu00`–`__wibu0d`），导入 `Qt6*MVTec.dll`、`hdevenginecpp.dll`（81 个导出符号）、`halconcpp.dll`（191 个导出符号）、`halconc.dll`（9 个导出符号）与 `halcon.dll`（3 个导出符号）。
+   - **`.mvtool` 与 `.hdpl` 明文元数据**：提取了 `Determine_Alignment_With_Straight_Border.mvtool` 全部 12 个过程的 `<interface>` 与 `<docu>`，以及 `ToolShares.hdpl` 中边缘学习与测量共享过程签名。
    - **`.mvapp` 工程与序列化实证**：解析了全部 5 个官方示例 `.mvapp` 中的 `merlic_program.xml` 与 `serialized_item_0` / `serialized_item_1` 二进制 `HTUP` 数据，并进行了矩阵变换与点线残差验算。
-   - **本地化与手册核验**：读取了 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm)、[`tools_en_US.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_en_US.qm) 及工具开发文档（[`info_procedure.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/tool_development/Content/Procedure_reference/Tool_procedures/info_procedure.html)、[`using_rois.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/tool_development/Content/Tool_development_process/Implementing_tool/using_rois.html)）。
+   - **本地化与手册核验**：读取了 `tools_zh_CN.qm`、`tools_en_US.qm` 及工具开发文档（`info_procedure.html`、`using_rois.html`）。
 2. **算法级推断**：
    - 基于过程签名、`ToolShares.hdpl` 共享过程（`MeShares_EdgesLearnComplete`、`MeShares_DoMeasureFullWithCalib`、`MeShares_MeasureEdgeInit`、`MeShares_ReduceDomainForFirstChannel`）、参数语义与 5 个 `.mvapp` 的几何残差，推断运行期在固定 `Search_ROI` 内分 ROI 拟合亚像素直线段并联合求解最小二乘 2D 刚体变换。
 3. **未观测 / 未知项**：
@@ -28,9 +28,9 @@
 
 | 层级 | 组件 | 核心职责 |
 | :--- | :--- | :--- |
-| **宿主层（UI 与生命周期编排）** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe)（Qt6 + `hdevenginecpp.dll`） | 1. 启动时调用 `_Info` 解析面板配置，决定仅启用旋转矩形绘制按钮（`roi_rect2`）及默认折叠 `+` 项；<br>2. 管理工具实例（`_Init`）、工程读写（`_Load`/`_Save`）、参数联动（`_UpdateParams`）与主执行（`HDevProcedureCall::Execute`）；<br>3. 提供左侧「处理 / 训练」双缩略图切换、将当前处理图设为训练图按钮、图像窗内 ROI 交互绘制、`easyTouch` / `easyTouch+`（按住 `Ctrl`）鼠标事件转发（`_Train_MouseMoved` / `_Train_MouseClicked`）；<br>4. 注入宿主标准字段：`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`。 |
-| **工具逻辑层** | [`Determine_Alignment_With_Straight_Border.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool) | 定义全部 12 个 HDevelop 过程接口、easyTouch 交互计算、训练数据序列化与运行期对齐解算。 |
-| **共享与算子内核层** | [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl)、[`MERLICHelper.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/MERLICHelper.hdpl)、[`halcon.dll`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/halcon.dll) | 提供跨工具复用的边缘学习/测量封装（如 `MeShares_EdgesLearnComplete`、`MeShares_DoMeasureFullWithCalib`）、12 元 ROI 元组解析（`Me_get_rect` / `Me_insert_line` 等）及底层 HALCON 视觉算子执行。 |
+| **宿主层（UI 与生命周期编排）** | `merlic_creator.exe`（Qt6 + `hdevenginecpp.dll`） | 1. 启动时调用 `_Info` 解析面板配置，决定仅启用旋转矩形绘制按钮（`roi_rect2`）及默认折叠 `+` 项；<br>2. 管理工具实例（`_Init`）、工程读写（`_Load`/`_Save`）、参数联动（`_UpdateParams`）与主执行（`HDevProcedureCall::Execute`）；<br>3. 提供左侧「处理 / 训练」双缩略图切换、将当前处理图设为训练图按钮、图像窗内 ROI 交互绘制、`easyTouch` / `easyTouch+`（按住 `Ctrl`）鼠标事件转发（`_Train_MouseMoved` / `_Train_MouseClicked`，详见 [`EasyTouch 交互与渲染机制深度解析`](../../../通用/EasyTouch交互与渲染机制深度解析.md)）；<br>4. 注入宿主标准字段：`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`。 |
+| **工具逻辑层** | `Determine_Alignment_With_Straight_Border.mvtool` | 定义全部 12 个 HDevelop 过程接口、easyTouch 交互计算、训练数据序列化与运行期对齐解算。 |
+| **共享与算子内核层** | `ToolShares.hdpl`、`MERLICHelper.hdpl`、`halcon.dll` | 提供跨工具复用的边缘学习/测量封装（如 `MeShares_EdgesLearnComplete`、`MeShares_DoMeasureFullWithCalib`）、12 元 ROI 元组解析（`Me_get_rect` / `Me_insert_line` 等）及底层 HALCON 视觉算子执行。 |
 
 ---
 
@@ -105,14 +105,14 @@
      即**从参考/训练图像 `(row, col)` 映射到当前图像 `(row, col)`**（满足 $m_{00}=m_{11}=\cos\theta,\; m_{01}=-m_{10},\; \det=1$）。
    - **下游消费模式**：
      - **ROI 随动（主流高效率用法）**：下游测量/识别/计数工具（如 `Recognize_Color`、`Measure_Circle`、`Measure_Oriented_Edge_Segment`、`Count_In_Back_Light`、`Add_Overlay_To_Image`）接收 `Alignment_Data` 后，将各自在参考位姿下绘制的 ROI 变换到当前工件位置，**免除整图重采样耗时**；
-     - **整图对齐**：只有下游连接 [`Align_Image`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Align_Image.mvtool) 时，才会按 `Alignment_Data` 对整张图像执行重采样校正。
+     - **整图对齐**：只有下游连接 [`Align_Image`](../对齐图像/Align_Image.md) 时，才会按 `Alignment_Data` 对整张图像执行重采样校正。
 
 ### 2.4 直边检测原理与二维刚体变换矩阵计算方法
 
-> 说明：本节严格基于 [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 明文过程签名、5 个官方 `.mvapp` 几何残差反演以及 `merlic_creator.exe` 实测行为（`<xb>` 加密体未解密，底层算子调用细节以**算法级推断**标注）。
+> 说明：本节严格基于 `ToolShares.hdpl` 明文过程签名、5 个官方 `.mvapp` 几何残差反演以及 `merlic_creator.exe` 实测行为（`<xb>` 加密体未解密，底层算子调用细节以**算法级推断**标注）。
 
 #### （1）直边检测与直线拟合原理
-- **观测依据**：[`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 暴露了工具复用的核心边缘学习与测量过程：
+- **观测依据**：`ToolShares.hdpl` 暴露了工具复用的核心边缘学习与测量过程：
   - 训练预览/选边：`MeShares_EdgesLearnComplete(Image : EdgeSegment : ToolHandle, Row, Column, MaxROIExtension : Contrast, EdgeWidth, EdgePolarity, RowROI, ColumnROI, AngleROI, Length1ROI, Length2ROI, IsOkay)`
   - 逐框边缘测量：`MeShares_DoMeasureFullWithCalib(Image : UsedEdges : ToolHandle, RowROI, ColumnROI, AngleROI, Length1ROI, Length2ROI, EdgeWidth, EdgePolarity, Contrast, MinScore, FirstLast, Calibration_Data, MinScoreSetMax : LengthOut, AngleOut, ScoreOut, LineUncalib, LineCalib, IsOkay)`
 - **工作机理**：
@@ -127,7 +127,7 @@
 
 #### （2）从参考（训练）位姿到当前工件位姿的 2D 刚体变换矩阵计算
 - **核心数学难点：端点不具有严格点对应性**  
-  实测 [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) 可直接证明：`Reference_Segment[0]` 的中点 `(1632.33, 1305.00)` 经输出矩阵 `Alignment_Data` 变换后落在 `(1604.18, 1251.27)`，而实测 `Found_Segment[0]` 的中点却是 `(1609.59, 1304.91)`——两者**沿边界切向相差约 `53.8 px`**！原因在于 `Search_ROI[0]` 运行期固定不动，`Found_Segment[0]` 是按 `col ≈ 1105..1505` 截断出来的，并非工件物理同一段端点。因此，**算法绝不能直接用线段端点做“点对点刚体配准”**。
+  实测 `recognize_color_of_cables.mvapp` 可直接证明：`Reference_Segment[0]` 的中点 `(1632.33, 1305.00)` 经输出矩阵 `Alignment_Data` 变换后落在 `(1604.18, 1251.27)`，而实测 `Found_Segment[0]` 的中点却是 `(1609.59, 1304.91)`——两者**沿边界切向相差约 `53.8 px`**！原因在于 `Search_ROI[0]` 运行期固定不动，`Found_Segment[0]` 是按 `col ≈ 1105..1505` 截断出来的，并非工件物理同一段端点。因此，**算法绝不能直接用线段端点做“点对点刚体配准”**。
 - **Line-to-Line（有向直线对）联合刚体解算**（*算法级推断，已被 5 个 `.mvapp` `< 0.65 px` 点线残差严密印证*）：
   1. **方向唯一化（$180^\circ$ 消歧）**：由于每条搜索框自带箭头朝向 `phi` 及灰阶极性约束，每条 `Reference_Segment[i]` 与 `Found_Segment[i]` 均带有**唯一有向方向矢量** $\vec{d}_{\text{ref},i}, \vec{d}_{\text{cur},i}$（例如从 5 个 `.mvapp` 实测中可见，线段起点 $\to$ 终点方向始终满足 `dir = ROI_phi + 90°`）。
   2. **旋转矩阵 $R(\theta)$ 求解**：对比各配对直边的有向切向/法向角度变化 $\Delta\theta_i = \text{angle}(\vec{d}_{\text{cur},i}) - \text{angle}(\vec{d}_{\text{ref},i})$，联合所有有效直边估计全局最优旋转角 $\theta$（2 条以上不冲突直边时取圆周均值/最小二乘旋转估计）：
@@ -141,31 +141,31 @@
 
 #### （3）训练与检测阶段算法是否统一？`ROI` 箭头方向 `phi` 何时算完？
 
-| 阶段 | `.mvtool` 过程入口 | 对应 [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 共享内核 | 核心职责与算法统一性 |
+| 阶段 | `.mvtool` 过程入口 | 对应 `ToolShares.hdpl` 共享内核 | 核心职责与算法统一性 |
 | :--- | :--- | :--- | :--- |
-| **交互选边阶段**（easyTouch） | `_Train_MouseMoved` / `_Train_MouseClicked` | `MeShares_EdgesLearnComplete`（无搜索框输入，仅传光标 `(Row, Column, MaxROIExtension)`） | **独立无框学习算法**：尚不存在 `Search_ROI`，从光标附近探索边缘段、反算搜索矩形 `ROI_Out`（含 `phi`）及推荐对比度/边宽/极性。 |
+| **交互选边阶段**（[`easyTouch`](../../../通用/EasyTouch交互与渲染机制深度解析.md)） | `_Train_MouseMoved` / `_Train_MouseClicked` | `MeShares_EdgesLearnComplete`（无搜索框输入，仅传光标 `(Row, Column, MaxROIExtension)`） | **独立无框学习算法**：尚不存在 `Search_ROI`，从光标附近探索边缘段、反算搜索矩形 `ROI_Out`（含 `phi`）及推荐对比度/边宽/极性。 |
 | **训练模型拟合**（`_Train`） | `_Train` | **`MeShares_DoMeasureFullWithCalib`**（统一有向搜索框测量内核） | **与运行检测统一**：基于确立后的 `Search_ROI` 与 4 个训练参数提取直边并拟合 `Reference_Segment`（存入 `serialized_item_1`）。 |
 | **运行期检测**（Execute） | `Determine_Alignment_With_Straight_Border` | **`MeShares_DoMeasureFullWithCalib`**（统一有向搜索框测量内核） | **与训练拟合统一**：基于同一组固定 `Search_ROI` 与相同 4 个训练参数在当前帧检测 `Found_Segment`。 |
 
 1. **算法统一性结论与直接数值实证**：
    - **“已定搜索框后的直线检测”在训练拟合（`_Train`）与运行期检测（主执行过程）完全统一**：  
-     提取 [`measure_distance_between_corners.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_between_corners.mvapp) 与 [`measure_distance_segment_circle_calibrated.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_segment_circle_calibrated.mvapp)（运行图像即训练参考图）的 `merlic_program.xml`，可见 `Reference_Segment` 与 `Found_Segment` 的 4 个浮点端点坐标精确到第 **16 位有效数字完全逐位相等**（如 `117.3872912519648, 1046.005832103023` 与 `120.7977435917407, 816.9969309149861`）。
+     提取 `measure_distance_between_corners.mvapp` 与 `measure_distance_segment_circle_calibrated.mvapp`（运行图像即训练参考图）的 `merlic_program.xml`，可见 `Reference_Segment` 与 `Found_Segment` 的 4 个浮点端点坐标精确到第 **16 位有效数字完全逐位相等**（如 `117.3872912519648, 1046.005832103023` 与 `120.7977435917407, 816.9969309149861`）。
    - **前期“无框交互选边（easyTouch）”才属于另一套探测入口**：在用户尚未生成 `Search_ROI` 时，easyTouch 仅接收鼠标像素坐标 `(MouseCoordinateX, MouseCoordinateY)`，走无框边缘学习与矩形推荐算法。
 2. **搜索框箭头方向 `phi` 是在什么时候计算的？**
-   - **走 easyTouch 路径：在 easyTouch 交互阶段就已算完**。悬停过程 [`_Train_MouseMoved`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool#L430-L507) 会实时返回包含预览方向的 `TempROI`；单击确认 [`_Train_MouseClicked`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool#L308-L429) 调用 `MeShares_EdgesLearnComplete` 直接输出完整的 12 元 `ROI_Out`（即已包含中心 `(RowROI, ColumnROI)`、**旋转矩形箭头方向 `AngleROI` (`phi`)**、`Length1ROI`、`Length2ROI`）以及推荐的 `Edge_Contrast_Train_Out` / `Edge_Width_Train_Out` / `Edge_Transition_Train_Out`。随后 `_Train_UpdateData` / `_Train` 与运行期执行**只读取并沿用**该 `phi`，不会在运行期再自行旋转或重算 `Search_ROI` 的 `phi`。
+   - **走 easyTouch 路径：在 easyTouch 交互阶段就已算完**。悬停过程 `_Train_MouseMoved`（`Determine_Alignment_With_Straight_Border.mvtool`）会实时返回包含预览方向的 `TempROI`；单击确认 `_Train_MouseClicked` 调用 `MeShares_EdgesLearnComplete` 直接输出完整的 12 元 `ROI_Out`（即已包含中心 `(RowROI, ColumnROI)`、**旋转矩形箭头方向 `AngleROI` (`phi`)**、`Length1ROI`、`Length2ROI`）以及推荐的 `Edge_Contrast_Train_Out` / `Edge_Width_Train_Out` / `Edge_Transition_Train_Out`。随后 `_Train_UpdateData` / `_Train` 与运行期执行**只读取并沿用**该 `phi`，不会在运行期再自行旋转或重算 `Search_ROI` 的 `phi`。
    - **走手动绘制 `roi_rect2` 路径：由用户在画布绘制/旋转矩形时直接确定 `phi`**，再通过 `_Train_UpdateData` 写入 `ToolTrainingData` 并触发 `_Train` 按用户指定的箭头方向查找参考直线段。
    - **极性方向细节**：在全部 5 个官方 `.mvapp` 中，`Search_ROI.phi` 均指向由深色工件内部跨向浅色背景一侧（对应 `Edge_Transition_Train = dark_to_light`）；若 `easyTouch+` 追加的新边与之前边呈现相反灰度跳变，工具会提示 `此边缘与之前的训练边缘具有相反的变换`，需切换为 `any` 或手动旋转矩形箭头 `180°`。
 
 ### 2.5 训练与检测需要多少条直边？（1 个 vs 2 个 vs 3+ 个实测结论与底层数学原理）
 
-基于 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 实测不同训练 ROI 数量的运行结果：
+基于 `merlic_creator.exe` 实测不同训练 ROI 数量的运行结果：
 
 | 训练 ROI 数量与几何配置 | 能否正常训练并运行 | 实测 `Tool_State` 与耗时 | 实测几何约束与工程适用性 |
 | :--- | :---: | :--- | :--- |
 | **仅 1 个 ROI（1 条直边）** | **语法上允许**<br>（工程需慎用） | **`[0; 确定]`**<br>`2.175 ms`（`cable_11.png`） | **存在一维切向孔径歧义**：仅能补偿法向平移与小角度旋转。若工件沿直边切向平移（实测将连接器仅沿底边左移 `180 px`），本工具仍报 `[0; 确定]`，但无法感知切向滑移——导致下游 `识别颜色` ROI 原地不动并全部错入黑壳（输出 `unknown`、`0.0`）。**仅适用于机械导轨/治具已锁死切向自由度的场景**。 |
 | **2 个近平行 ROI（如顶边 + 底边）** | **语法上允许**<br>（不推荐） | 节点不报红（`[0; 确定]`），但易导致下游整体横向错位 | 两平行边法向线性相关，与单边一样**无法观测沿平行线方向的水平切向滑动**（实测在 `measure_distance_between_corners` 仅留顶/底两横边时，面对横向偏移的 `stamped_part_2`，下游竖直段定位节点 `Prepare Intersection Point Calculation 1` 直接失配报 `[3; 无法为编号为 0 的 ROI...]`）。 |
 | **2 个非平行 / 近正交 ROI（官方标准推荐）** | **推荐最低配置** | **`[0; 确定]`**<br>`4.26–4.81 ms` | 两条正交直边唯一锁定 2D 刚体全 3 个自由度 `(Tx, Ty, θ)`；运行期须**两个框都同时检出**才通过，若训练 2 框却有 1 框丢边则报 `[3; 找不到足够的边缘来对齐]`。 |
-| **3 个及更多 ROI（`multivalue=true`）** | **完全支持**<br>（官方示例原生支持 3 框） | **`[0; 确定]`**<br>4 框实测 `8.042 ms`（约 `2 ms / ROI`） | 如官方 [`measure_distance_between_corners.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_between_corners.mvapp) 原生使用 3 框、实测 4 框同样正常工作。多边超定拟合可抑制局部噪声/毛刺提高精度；但**并非容错冗余**——训练了 $N$ 个框时运行时通常要求均有效检出（单框丢边会整节点报错），且耗时会随 ROI 数量近似线性增加。 |
+| **3 个及更多 ROI（`multivalue=true`）** | **完全支持**<br>（官方示例原生支持 3 框） | **`[0; 确定]`**<br>4 框实测 `8.042 ms`（约 `2 ms / ROI`） | 如官方 `measure_distance_between_corners.mvapp` 原生使用 3 框、实测 4 框同样正常工作。多边超定拟合可抑制局部噪声/毛刺提高精度；但**并非容错冗余**——训练了 $N$ 个框时运行时通常要求均有效检出（单框丢边会整节点报错），且耗时会随 ROI 数量近似线性增加。 |
 
 #### 底层原理：为什么呈现上述规律？
 
@@ -181,7 +181,7 @@
    - **必须强调“最好垂直”源自线性方程的条件数（精度放大因子）**：正规方程解误差对测量噪声的敏感度反比于夹角正弦 $1 / |\sin\alpha|$。当两直边正交（$\alpha = 90^\circ$）时，$A^T A = I_2$（条件数 $\kappa = 1$ 达理论最优），各方向亚像素拟合误差互不耦合放大；若两直边夹角太小（近平行锐角，如 $< 15^\circ$），极小的直线拟合角度噪声也会沿着浅交角方向被杠杆成倍放大成几十像素的平移漂移，严重时触发 `Failed to determine alignment accurately`（无法精准判断对齐）。
 4. **为什么 3 个及更多 ROI 能提高精度，但不是丢边容错、且耗时线性上升？**
    - **高精度原理**：$N \ge 3$ 时法向系统 $A\mathbf{t}=\mathbf{b}$（$A\in\mathbb{R}^{N\times 2}$）成为**超定方程**，求解 $\mathbf{t}^* = (A^T A)^{-1}A^T\mathbf{b}$ 在所有边上联合最小化点线残差平方和，同时多条边联合约束 $\theta$，能有效平摊单边因局部缺口、印刷或边缘截断造成的拟合扰动。
-   - **非容错与耗时原理**：[`Determine_Alignment_With_Straight_Border.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool) 对训练注册的所有 `Search_ROI[i]` **逐个独立调用** [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 的 `MeShares_DoMeasureFullWithCalib` 完成特征提取与过滤，因此单帧特征抽取时间与 ROI 个数呈 $O(N)$ 线性正比（实测约 `~2 ms / ROI`）；且运行期将这些训练边视为整体刚体模型约束，不会自动忽略某个未检出框（实测训练 2 框丢 1 框即报 `[3; 找不到足够的边缘来对齐]`）。
+   - **非容错与耗时原理**：`Determine_Alignment_With_Straight_Border.mvtool` 对训练注册的所有 `Search_ROI[i]` **逐个独立调用** `ToolShares.hdpl` 的 `MeShares_DoMeasureFullWithCalib` 完成特征提取与过滤，因此单帧特征抽取时间与 ROI 个数呈 $O(N)$ 线性正比（实测约 `~2 ms / ROI`）；且运行期将这些训练边视为整体刚体模型约束，不会自动忽略某个未检出框（实测训练 2 框丢 1 框即报 `[3; 找不到足够的边缘来对齐]`）。
 
 #### 图 4：仅训练 1 个 ROI 在倾斜工件下的运行实景（`cable_11.png` 实测）
 
@@ -205,7 +205,7 @@
 
 ## 3. `.mvtool` 全部 12 个过程签名全集
 
-提取自 [`Determine_Alignment_With_Straight_Border.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Straight_Border.mvtool)（11 个 `public` 宿主导出接口 + 1 个 `access="local"` 内部过程）：
+提取自 `Determine_Alignment_With_Straight_Border.mvtool`（11 个 `public` 宿主导出接口 + 1 个 `access="local"` 内部过程）：
 
 | # | 过程名 | 作用域 | 精确参数签名（`ic` / `io` → `oo` / `oc`） | 核心职责 |
 | :-: | :--- | :---: | :--- | :--- |
@@ -282,10 +282,10 @@
 
 **明确结论（全部 5 个官方 `.mvapp` 直接实证）：`Search_ROI`、`Reference_Segment`、`Found_Segment` 均有固定且严格一一对应的索引顺序 `i = 0, 1, 2, ...`！**
 
-1. **排序依据**：数组下标顺序完全由**训练阶段用户添加/确认搜索 ROI 的先后次序**决定（依次保存在 `ToolTrainingData/ROI` 与 `serialized_item_0` 中），与框在图像中自上而下或自左向右的物理空间顺序无关（例如 [`measure_distance_between_corners.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_between_corners.mvapp) 的 3 个 ROI 实测顺序为 `Index 0=顶边`、`Index 1=底边`、`Index 2=右边`）。
+1. **排序依据**：数组下标顺序完全由**训练阶段用户添加/确认搜索 ROI 的先后次序**决定（依次保存在 `ToolTrainingData/ROI` 与 `serialized_item_0` 中），与框在图像中自上而下或自左向右的物理空间顺序无关（例如 `measure_distance_between_corners.mvapp` 的 3 个 ROI 实测顺序为 `Index 0=顶边`、`Index 1=底边`、`Index 2=右边`）。
 2. **三者严格同序映射**（每条记录占 12 个元组元素）：
    $$\text{Search\_ROI}[i] \;\xrightarrow{\text{框内检出直线}}\; \text{Found\_Segment}[i] \;\xleftrightarrow{\text{参与刚体配准}}\; \text{Reference\_Segment}[i]$$
-   - 以 [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) 为例：`Index 0` 始终对应**底边水平搜索框与底边直边**（中心 `(1632.26, 1304.99)`），`Index 1` 始终对应**右侧竖直搜索框与右边直边**（中心 `(1040.01, 2049.94)`）。
+   - 以 `recognize_color_of_cables.mvapp` 为例：`Index 0` 始终对应**底边水平搜索框与底边直边**（中心 `(1632.26, 1304.99)`），`Index 1` 始终对应**右侧竖直搜索框与右边直边**（中心 `(1040.01, 2049.94)`）。
    - **线段端点方向秩序**：从 5 个 `.mvapp` 数据提取显示，`Reference_Segment[i]` 与 `Found_Segment[i]` 的起点 `(r1, c1)` $\to$ 终点 `(r2, c2)` 也具有稳定朝向规律——沿线方向始终位于搜索框箭头法向 `phi` 逆时针 `+90°` 侧，从而确保计算旋转角时不会出现 $180^\circ$ 反向翻转。
    - **注意**：若在训练模式下使用删除/重排操作（`_Train_RemoveData`），对应下标将被移除并由后续 ROI 顺位前移。
 
@@ -377,11 +377,11 @@ sequenceDiagram
 
 | 示例工程 | 节点 ID | 选定边数 & 方向 (`ref_ang`) | 训练参数实测值 (`Contrast` / `Width` / `Transition` / `Completeness`) | `Alignment_Data` 转角 & 点线拟合残差 | 耗时 (`ms`) | 下游消费方式 |
 | :--- | :---: | :--- | :--- | :--- | ---: | :--- |
-| [`check_correct_filling_in_3d_height_images.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_correct_filling_in_3d_height_images.mvapp) | `#36` | 2 条近正交边：<br>`-2.15°`、`+89.65°(-90.35°)` | `102.623668` / `1.035294` / `dark_to_light` / `0.4` | `θ = -1.8263°`<br>点线残差 `0.13–0.56 px` | `6.862` | `#37(Count_In_Back_Light).Alignment_Data`（ROI 随动） |
-| [`create_image_with_overlays.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/create_image_with_overlays.mvapp) | `#2` | 2 条近正交边：<br>`-0.17°`、`-90.06°` | `74.611246` / `1.545455` / `dark_to_light` / `0.4` | `θ = -0.7069°`<br>点线残差 `0.23–0.29 px` | `7.829` | `#8(Add_Overlay_To_Image).Alignment_Data`（叠加图元随动） |
-| [`measure_distance_between_corners.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_between_corners.mvapp) | `#105` | 3 条边界（两横一纵）：<br>`+179.15°`、`-1.23°`、`-81.96°` | `105` / `3.5` / `dark_to_light` / `0.4` | `θ ≈ 0.0°`（单位矩阵）<br>点线残差 `0.0000 px` | `15.051` | `#106` & `#107(Measure_Oriented_Edge_Segment).Alignment_Data` |
-| [`measure_distance_segment_circle_calibrated.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_segment_circle_calibrated.mvapp) | `#112` | 2 条近正交边：<br>`+0.65°`、`-84.84°` | `70` / `2.5` / `dark_to_light` / `0.4` | `θ ≈ 0.0°`（单位矩阵）<br>点线残差 `0.0000 px` | `8.368` | `#113`、`#115(Measure_Circle)` & `#116(Measure_Longest_Edge_Segment)` |
-| [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) | `#2` | 2 条近正交边：<br>`-0.33°`（底边）、`-89.85°`（右侧边） | `138.730748` / `3.743902` / `dark_to_light` / `0.4` | `θ = -5.8881°`<br>点线残差 `0.16–0.65 px` | `9.989` | `#3(Recognize_Color).Alignment_Data`（5 个取色圆 ROI 随动） |
+| `check_correct_filling_in_3d_height_images.mvapp` | `#36` | 2 条近正交边：<br>`-2.15°`、`+89.65°(-90.35°)` | `102.623668` / `1.035294` / `dark_to_light` / `0.4` | `θ = -1.8263°`<br>点线残差 `0.13–0.56 px` | `6.862` | `#37(Count_In_Back_Light).Alignment_Data`（ROI 随动） |
+| `create_image_with_overlays.mvapp` | `#2` | 2 条近正交边：<br>`-0.17°`、`-90.06°` | `74.611246` / `1.545455` / `dark_to_light` / `0.4` | `θ = -0.7069°`<br>点线残差 `0.23–0.29 px` | `7.829` | `#8(Add_Overlay_To_Image).Alignment_Data`（叠加图元随动） |
+| `measure_distance_between_corners.mvapp` | `#105` | 3 条边界（两横一纵）：<br>`+179.15°`、`-1.23°`、`-81.96°` | `105` / `3.5` / `dark_to_light` / `0.4` | `θ ≈ 0.0°`（单位矩阵）<br>点线残差 `0.0000 px` | `15.051` | `#106` & `#107(Measure_Oriented_Edge_Segment).Alignment_Data` |
+| `measure_distance_segment_circle_calibrated.mvapp` | `#112` | 2 条近正交边：<br>`+0.65°`、`-84.84°` | `70` / `2.5` / `dark_to_light` / `0.4` | `θ ≈ 0.0°`（单位矩阵）<br>点线残差 `0.0000 px` | `8.368` | `#113`、`#115(Measure_Circle)` & `#116(Measure_Longest_Edge_Segment)` |
+| `recognize_color_of_cables.mvapp` | `#2` | 2 条近正交边：<br>`-0.33°`（底边）、`-89.85°`（右侧边） | `138.730748` / `3.743902` / `dark_to_light` / `0.4` | `θ = -5.8881°`<br>点线残差 `0.16–0.65 px` | `9.989` | `#3(Recognize_Color).Alignment_Data`（5 个取色圆 ROI 随动） |
 
 > **关键观察**：`Search_ROI` 在 `create_image_with_overlays`、`check_correct_filling_in_3d_height_images` 和 `recognize_color_of_cables` 中虽然输出端 `Found_Segment` 相对于 `Reference_Segment` 已发生倾斜与平移，但残差均控制在 **亚像素级（`< 0.65 px`）**，印证多边刚体最小二乘联合求解机制。
 
@@ -443,7 +443,7 @@ sequenceDiagram
 2. **与 `Determine_Alignment_With_Matching` 选型对比**：
    - 若工件具有**独特、稳定的闭合/复杂纹理轮廓**且旋转角度大（例如 360° 全向旋转），优先用 `Determine_Alignment_With_Matching`（基于形状/相关性模板匹配）；
    - 若工件外形规则但内部纹理变化大（如不同颜色线束、不同型号接插件），但外框具有**两条清晰近正交的直边**，且偏移在搜索框可覆盖范围内，则本工具速度更快（实测 `6.8–15 ms`）且抗内部图案干扰能力强。
-3. **常见 `Tool_State` 异常排查**（核验自 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm) 中的实际词条）：
+3. **常见 `Tool_State` 异常排查**（核验自 `tools_zh_CN.qm` 中的实际词条）：
    - `Failed to find enough edges for alignment`（找不到足够的边缘来对齐） / `Could not find suitable edge for ROI(s) No.: %1`：检查目标是否移出 `Search_ROI`，或当前图像对比度下降/极性反转，可适当调低 `Edge_Contrast_Train` 或 `Minimum_Edge_Completeness_Train`。
    - `Failed to determine alignment accurately`（无法精准判断对齐）：所选直边共线或近乎平行（孔径歧义），或局部干扰导致拟合偏差过大；建议用 easyTouch+ 重新选择至少两条近正交直边。
    - `Note: This edge has an opposite transition compared to the previously trained one`（此边缘与之前的训练边缘具有相反的变换）：easyTouch+ 选中的新边极性与已选边相反，可手动将 `Edge_Transition_Train` 改为 `any` 或调整 ROI 方向箭头。
@@ -457,7 +457,7 @@ sequenceDiagram
 
 ### 7.3 混料与异常工件行为实测矩阵及工程防错建议
 
-在产线实际运行中，如果视野中混入非训练目标工件或异常来料，工具表现严格取决于两个 `Search_ROI` 内部实际检出的直边特征。以下为直接基于 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe)（以 [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) 两框正交训练模型为基准）实测得到的行为规律：
+在产线实际运行中，如果视野中混入非训练目标工件或异常来料，工具表现严格取决于两个 `Search_ROI` 内部实际检出的直边特征。以下为直接基于 `merlic_creator.exe`（以 `recognize_color_of_cables.mvapp` 两框正交训练模型为基准）实测得到的行为规律：
 
 | 混料 / 异常场景 | 实验构造（实测输入） | `merlic_creator.exe` 实测 `Tool_State` | 对 `Alignment_Data` 与下游的影响 | 根因说明 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -470,4 +470,4 @@ sequenceDiagram
 > **工程防错建议（避免场景 3B / 3C 导致“对齐亮绿但下游全错”的静默失效）**：
 > 1. **收紧 `Search_ROI` 与训练门限**：搜索框宽度只留实际允许公差（避免过大框吞入内部丝印、倒角或异料边界）；在边缘清晰时将 `Minimum_Edge_Completeness_Train` 由默认 `0.4` 适当提高到 `0.7–0.85`。
 > 2. **在下游增加几何自检节点**：展开隐藏输出 `Found_Segment` 与 `Reference_Segment`，接出至 `评估表达式`（`Evaluate_Expression`）或对齐残差校验工具，监控两直边夹角变化量 $|\Delta\alpha|$ 是否接近 `0°` 以及变换后点线残差是否超限（超出即判定混料或异常变形）。
-> 3. **存在同框相似异形件混料风险时切换匹配路线**：改用或串联 [`Determine_Alignment_With_Matching`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Determine_Alignment_With_Matching.mvtool)，依靠全局轮廓/纹理匹配分数拦截错料。
+> 3. **存在同框相似异形件混料风险时切换匹配路线**：改用或串联 [`Determine_Alignment_With_Matching`](../通过匹配确定对齐/Determine_Alignment_With_Matching.md)，依靠全局轮廓/纹理匹配分数拦截错料。

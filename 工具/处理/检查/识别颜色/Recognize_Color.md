@@ -1,25 +1,25 @@
 # `Recognize_Color`（识别颜色）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「识别颜色」（`Recognize_Color`）工具  
-> **工具源文件**：[`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool)（`20,623` B，全文 `334` 行，`halcon_version="26.05.0.1"`，导出 **6** 个 `public` 过程；`<xb>` 过程体加密）  
-> **官方手册**：[中文手册 `recognize_color.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Processing/Checking/recognize_color.html) | [英文手册 `recognize_color.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/en-us/Content/Tool_reference/Processing/Checking/recognize_color.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Recognize_color/recognize_color.html)  
-> **对照审查基准**：[`Recognize_Color.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/检查/识别颜色/Recognize_Color.md)  
-> **官方示例工程**：[`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) | [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp)  
-> **关联工具文档**：[`Determine_Alignment_With_Straight_Border.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) | [`Align_Image.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md) | [`Determine_Alignment_With_Matching.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)
+> **分析目标**：`merlic_creator.exe` 中的「识别颜色」（`Recognize_Color`）工具  
+> **工具源文件**：`Recognize_Color.mvtool`（`20,623` B，全文 `334` 行，`halcon_version="26.05.0.1"`，导出 **6** 个 `public` 过程；`<xb>` 过程体加密）  
+> **官方手册**：`recognize_color.html`（中英文手册 / 快速提示）  
+> **官方示例工程**：`recognize_color_of_cables.mvapp` | `demonstrate_evaluate_expression.mvapp`  
+> **关联工具文档**：[`Determine_Alignment_With_Straight_Border.md`](../../../对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) | [`Align_Image.md`](../../../对齐/对齐图像/Align_Image.md) | [`Determine_Alignment_With_Matching.md`](../../../对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)  
+> **交互与训练机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 C：纯区域驱动训练，无交互式 EasyTouch 鼠标钩子）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **`.mvtool` 明文接口**：[`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool) 仅定义 **6** 个 `public` 过程（`Recognize_Color`、`Recognize_Color_Info`、`Recognize_Color_Init`、`Recognize_Color_Train`、`Recognize_Color_Train_RemoveData`、`Recognize_Color_Train_UpdateData`），**不存在 `_Save`、`_Load`、`_UpdateParams`、`access="local"` 过程或 EasyTouch 鼠标学习过程**。
-   - **默认值实测澄清**：[`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool) `<docu>` 中声明 `Minimum_Score` 的 `<default_value>` 为 **`0.01`**（[`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp) 实测亦保存为 `0.01`），而官方中英文手册正文均写成 `0.001`，属于手册文本笔误。
-   - **`.mvapp` 与 `.qm` 逆向证据**：提取两个官方 `.mvapp` 内 `merlic_program.xml`（均只保存 `<ToolTrainingData>` 与 `Recognize_Color_*/Training_Image_*.hobj`，**无 `serialized_item_*` 二进制模型文件**）；提取 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm) 中 `Recognize_Color` 的词条与 `Tool_State` 错误文本（如 3 通道限制、ROI 类型限制与训练约束）。
-   - **Creator 实机行为实验**：在 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中通过 `PrintWindow` + `PostMessage` 实测捕获了展开端口处理视图、训练模式视图、上游 `Detection_ROI` 动态接入、1 通道灰度图 [`brake_disk_01.png`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/images/Processing/Measuring/brake_disk/brake_disk_01.png) 报错（`[100; 工具要求 3 通道颜色图像。]`）、`Minimum_Score = 0.55` 选择性拒绝输出字面量 `"unknown"`，以及 `Minimum_Score = 0.0` 时黑色无色度连接器被强行判为 `"purple"`。
+   - **`.mvtool` 明文接口**：`Recognize_Color.mvtool` 仅定义 **6** 个 `public` 过程（`Recognize_Color`、`Recognize_Color_Info`、`Recognize_Color_Init`、`Recognize_Color_Train`、`Recognize_Color_Train_RemoveData`、`Recognize_Color_Train_UpdateData`），**不存在 `_Save`、`_Load`、`_UpdateParams`、`access="local"` 过程或 EasyTouch 鼠标学习过程**（参见 [`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)）。
+   - **默认值实测澄清**：`Recognize_Color.mvtool` `<docu>` 中声明 `Minimum_Score` 的 `<default_value>` 为 **`0.01`**（`demonstrate_evaluate_expression.mvapp` 实测亦保存为 `0.01`），而官方中英文手册正文均写成 `0.001`，属于手册文本笔误。
+   - **`.mvapp` 与 `.qm` 逆向证据**：提取两个官方 `.mvapp` 内 `merlic_program.xml`（均只保存 `<ToolTrainingData>` 与 `Recognize_Color_*/Training_Image_*.hobj`，**无 `serialized_item_*` 二进制模型文件**）；提取 `tools_zh_CN.qm` 中 `Recognize_Color` 的词条与 `Tool_State` 错误文本（如 3 通道限制、ROI 类型限制与训练约束）。
+   - **Creator 实机行为实验**：在 `merlic_creator.exe` 中通过 `PrintWindow` + `PostMessage` 实测捕获了展开端口处理视图、训练模式视图、上游 `Detection_ROI` 动态接入、1 通道灰度图 `brake_disk_01.png` 报错（`[100; 工具要求 3 通道颜色图像。]`）、`Minimum_Score = 0.55` 选择性拒绝输出字面量 `"unknown"`，以及 `Minimum_Score = 0.0` 时黑色无色度连接器被强行判为 `"purple"`。
 2. **算法级推断**：
    - 基于过程签名、官方手册明确给出的“内部转入 YUV 色彩空间并仅在 `U`/`V` 通道训练与识别”、“搜索区内每第 3 个像素评估”、“`Noise_Augmentation_Factor` 噪声样本增强”以及双阈值判决规则，推断底层采用的是“RGB → YUV `(U, V)` 色度特征提取 + 有监督多类像素概率分类器（如 HALCON 像素分类器族中的 GMM/MLP/LUT 路线）+ 噪声样本扰动训练”，并结合 `Alignment_Data` 对搜索 ROI 进行免重采样仿射变换。
 3. **未观测 / 未知项**：
-   - `.mvtool` 的 6 段 `<xb>` 过程体与加壳的 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe)（Wibu AxProtector）未解密，因此具体的 HALCON 分类器算子型号（GMM vs MLP vs LUT）、`Score` 在聚合各采样像素后验概率时的精确数值聚合公式（均值/中位数/裁剪均值），以及 `Noise_Augmentation_Factor` 的精确噪声分布标准差映射系数均属于不可直接观测的实现细节。
+   - `.mvtool` 的 6 段 `<xb>` 过程体与加壳的 `merlic_creator.exe`（Wibu AxProtector）未解密，因此具体的 HALCON 分类器算子型号（GMM vs MLP vs LUT）、`Score` 在聚合各采样像素后验概率时的精确数值聚合公式（均值/中位数/裁剪均值），以及 `Noise_Augmentation_Factor` 的精确噪声分布标准差映射系数均属于不可直接观测的实现细节。
 
 ---
 
@@ -27,9 +27,9 @@
 
 | 层级 | 组件 | 真实职责 |
 | :--- | :--- | :--- |
-| **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 启动/加载时调用 `_Info()` 读取工具版本、端口组态与 `Training` 模式标记，并调用 `_Init(ToolHandle)` 初始化工具状态字典；在编辑/加载期维护左侧训练槽列表、持久化 `<ToolTrainingData>`（`Training_Image_*.hobj`、`Training_ROI`、`Color_Name`），按需调用 `_Train_UpdateData` / `_Train_RemoveData` / `_Train` 重建分类模型；在运行期注入标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`）并把输出与 `Show_Color_Name` 标签渲染到图形窗口。 |
-| **辅助规范层** | [`MERLICHelper.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/MERLICHelper.hdpl) | 提供 `Me_add_roi_support_*`、`Me_get_roi_regions`、`Me_set_toolstate_ok/error` 等标准 ROI 解包与状态反馈契约（参考官方开放模板 [`Check_Wafer.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/tool_development/tool_templates/Check_Wafer.hdpl)）。 |
-| **工具逻辑层** | [`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool) | 负责训练数据整理与颜色模型训练（接收 `Noise_Augmentation_Factor` 扩展样本分布），并在执行期把输入 3 通道图像转至 YUV 空间，按 `Alignment_Data` 映射检索区后在 `(U, V)` 平面完成逐像素颜色分类、双阈值置信度统计及搜索区域中心输出；不负责文件序列化，也无交互式 EasyTouch 鼠标学习。 |
+| **宿主层** | `merlic_creator.exe` | 启动/加载时调用 `_Info()` 读取工具版本、端口组态与 `Training` 模式标记，并调用 `_Init(ToolHandle)` 初始化工具状态字典；在编辑/加载期维护左侧训练槽列表、持久化 `<ToolTrainingData>`（`Training_Image_*.hobj`、`Training_ROI`、`Color_Name`），按需调用 `_Train_UpdateData` / `_Train_RemoveData` / `_Train` 重建分类模型；在运行期注入标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`）并把输出与 `Show_Color_Name` 标签渲染到图形窗口。 |
+| **辅助规范层** | `MERLICHelper.hdpl` | 提供 `Me_add_roi_support_*`、`Me_get_roi_regions`、`Me_set_toolstate_ok/error` 等标准 ROI 解包与状态反馈契约（参考官方开放模板 `Check_Wafer.hdpl`）。 |
+| **工具逻辑层** | `Recognize_Color.mvtool` | 负责训练数据整理与颜色模型训练（接收 `Noise_Augmentation_Factor` 扩展样本分布），并在执行期把输入 3 通道图像转至 YUV 空间，按 `Alignment_Data` 映射检索区后在 `(U, V)` 平面完成逐像素颜色分类、双阈值置信度统计及搜索区域中心输出；不负责文件序列化，也无交互式 EasyTouch 鼠标学习。 |
 
 ---
 
@@ -126,7 +126,7 @@
 
 ## 3. `.mvtool` 全部 6 个过程签名全集
 
-提取自 [`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool)（共 `6` 个 `public` 过程，无 `access="local"` 内部过程，无 `_Save`/`_Load`/`_UpdateParams`/EasyTouch 过程）：
+提取自 `Recognize_Color.mvtool`（共 `6` 个 `public` 过程，无 `access="local"` 内部过程，无 `_Save`/`_Load`/`_UpdateParams`/EasyTouch 过程）：
 
 | # | 过程名 | 作用域 | 精确参数签名（`io` / `ic` → `oc`） | 核心职责 |
 | :-: | :--- | :---: | :--- | :--- |
@@ -247,30 +247,30 @@ sequenceDiagram
 
 | 示例工程 | 节点与上游拓扑 | 训练数据配置（`<ToolTrainingData>` 实测） | 运行期关键参数与下游连线 | 实测耗时 / 输出 |
 | :--- | :--- | :--- | :--- | :--- |
-| [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) | `#3 Recognize_Color`；上游 `#1 Acquire_Image_From_File` (`cables/` 2448×2048 RGB) + `#2 Determine_Alignment_With_Straight_Border` | 共 `4` 槽：`purple`(2个 `paraxial_rect`)、`red`(1个)、`blue`(1个)、`yellow`(1个)；均存储于 `Recognize_Color_2/Training_Image_3..6.hobj`（无 `.ser` 文件） | `Noise_Augmentation_Factor = 0`；`Minimum_Score = 0.05`；`Minimum_Ratio_of_Classified_Pixels = 0.5`；`Show_Color_Name = 1`；5 个手绘圆形 `Detection_ROI` 接入 `Alignment_Data` | 实测 `cable_01.png` 耗时 `7.777 ms`；`Recognized_Color` 连入 `#4 Evaluate_Expression` 校验线序 `['purple', 'red', 'blue', 'yellow', 'purple']` |
-| [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp) | `#4 Recognize_Color`；上游 `#1 Acquire_Image_From_File` (`car_fuse/` 1024×684 RGB) + `#2 Check_Presence_With_Gray_Features` | 共 `3` 槽：`red`(4个 ROI：`paraxial_rect`/`rectangle`)、`yellow`(3个)、`blue`(3个)；存储于 `Recognize_Color_3/Training_Image_3..5.hobj` | `Noise_Augmentation_Factor = 0`；`Minimum_Score = 0.01`（默认）；`Minimum_Ratio_of_Classified_Pixels = 0.5`；`Alignment_Data` 未连线（`hidden="true"`）；`#2.Accepted_ROIs -> Detection_ROI` | 实测 `car_fuse_01.png` 耗时 `17.591 ms`；`Recognized_Color` 连入 `#5 Count colors` 统计各色保险丝数量与奇偶性 |
+| `recognize_color_of_cables.mvapp` | `#3 Recognize_Color`；上游 `#1 Acquire_Image_From_File` (`cables/` 2448×2048 RGB) + `#2 Determine_Alignment_With_Straight_Border` | 共 `4` 槽：`purple`(2个 `paraxial_rect`)、`red`(1个)、`blue`(1个)、`yellow`(1个)；均存储于 `Recognize_Color_2/Training_Image_3..6.hobj`（无 `.ser` 文件） | `Noise_Augmentation_Factor = 0`；`Minimum_Score = 0.05`；`Minimum_Ratio_of_Classified_Pixels = 0.5`；`Show_Color_Name = 1`；5 个手绘圆形 `Detection_ROI` 接入 `Alignment_Data` | 实测 `cable_01.png` 耗时 `7.777 ms`；`Recognized_Color` 连入 `#4 Evaluate_Expression` 校验线序 `['purple', 'red', 'blue', 'yellow', 'purple']` |
+| `demonstrate_evaluate_expression.mvapp` | `#4 Recognize_Color`；上游 `#1 Acquire_Image_From_File` (`car_fuse/` 1024×684 RGB) + `#2 Check_Presence_With_Gray_Features` | 共 `3` 槽：`red`(4个 ROI：`paraxial_rect`/`rectangle`)、`yellow`(3个)、`blue`(3个)；存储于 `Recognize_Color_3/Training_Image_3..5.hobj` | `Noise_Augmentation_Factor = 0`；`Minimum_Score = 0.01`（默认）；`Minimum_Ratio_of_Classified_Pixels = 0.5`；`Alignment_Data` 未连线（`hidden="true"`）；`#2.Accepted_ROIs -> Detection_ROI` | 实测 `car_fuse_01.png` 耗时 `17.591 ms`；`Recognized_Color` 连入 `#5 Count colors` 统计各色保险丝数量与奇偶性 |
 
-> 注：官方容器示例 [`examples/containers/rte/data/recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/containers/rte/data/recognize_color_of_cables.mvapp) 与桌面端 `recognize_color_of_cables.mvapp` 在 `Recognize_Color` 算法参数、训练数据和逻辑上完全一致，仅将取图路径指向容器内路径 `/opt/mvtec/data/images`。
+> 注：官方容器示例 `examples/containers/rte/data/recognize_color_of_cables.mvapp` 与桌面端 `recognize_color_of_cables.mvapp` 在 `Recognize_Color` 算法参数、训练数据和逻辑上完全一致，仅将取图路径指向容器内路径 `/opt/mvtec/data/images`。
 >
 > **补充底层容器与样本核验（实测 `.mvapp` ZIP 与颜色分布）**：
-> - 对 [`recognize_color_of_cables.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/recognize_color_of_cables.mvapp) 执行归档哈希比对证实：虽然 XML 为 4 个颜色槽各挂载一份 `Recognize_Color_2/Training_Image_3..6.hobj`（`15,052,928 B`，`2448×2048` 3 平面 HOBJ），但全部 4 份与上游 `Determine_Alignment_With_Straight_Border_1/Training_Image_3.hobj` 的 **SHA-256 完全一致（`287ae7d0da42f96c...`）**，即复用同一原图时 Creator 为各槽独立保存镜像副本（对应 `01..03` UI 标注“副本属于 00”）；而上游直边对齐写入了 `serialized_item_0`（`552 B`）与 `serialized_item_1`（`541 B`），`Recognize_Color_2` 下则 **无任何 `serialized_item_*` 文件**。
+> - 对 `recognize_color_of_cables.mvapp` 执行归档哈希比对证实：虽然 XML 为 4 个颜色槽各挂载一份 `Recognize_Color_2/Training_Image_3..6.hobj`（`15,052,928 B`，`2448×2048` 3 平面 HOBJ），但全部 4 份与上游 `Determine_Alignment_With_Straight_Border_1/Training_Image_3.hobj` 的 **SHA-256 完全一致（`287ae7d0da42f96c...`）**，即复用同一原图时 Creator 为各槽独立保存镜像副本（对应 `01..03` UI 标注“副本属于 00”）；而上游直边对齐写入了 `serialized_item_0`（`552 B`）与 `serialized_item_1`（`541 B`），`Recognize_Color_2` 下则 **无任何 `serialized_item_*` 文件**。
 > - XML 快照中 `yellow` 匹配度最低（`0.2612`，其余三色 `0.5764~0.7166`），原因在于其训练框尺寸较宽（包含线缆表面白色反光条带，拉宽了 `(U, V)` 靠近原点 `(0, 0)` 方向的分布方差），但因有效分类像素占比高达 `89.53% >> 50%` 仍能稳定检出。
 
-### 6.2 对照参考文档 [`Recognize_Color.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/检查/识别颜色/Recognize_Color.md) 的关键勘误
+### 6.2 对历史参考表述的关键勘误
 
-| 审查维度 | 原参考文档问题 | 本文实证修正结论 |
+| 审查维度 | 原参考表述问题 | 本文实证修正结论 |
 | :--- | :--- | :--- |
-| **1. `Noise_Augmentation_Factor` 归类错位** | 第 2.2 节将其混入“内部辅助过程专属参数（不对外暴露）”，未说明其在界面上的实际交互位置。 | 实机（图 1~4）证明它是位于 ToolBoard **右上角“训练参数”栏**的直接可见/可编辑/可连线实数端口（默认 `0.0`，范围 `[0, 100]`），仅 `ToolHandle` 与 `_Train_*` 索引/图框参数为内部宿主管理字段。 |
-| **2. 未区分默认可见端口与 `+` 隐藏端口** | 第 2.1 节把全部 `13` 个端口混为一表，未标注哪些默认折叠在 `+` 后。 | 经 `.mvapp` XML `hidden` 属性及实机界面的对比验证：`Detection_Region`、`Detection_ROI`、`Minimum_Ratio_of_Classified_Pixels`、`Ratio_of_Classified_Pixels`、`X`、`Y` 与 `Processing_Time` 默认折叠于 `+` 后（`Minimum_Score` 在新工具中为默认 `0.01` 且在 `car_fuse` 未展开状态下亦可折叠）。 |
-| **3. 算法实现事实与推断混写** | 第 3 节直接将 HALCON `create_class_mlp`/`train_class_mlp`/`classify_image_class_mlp` 当作已验证事实陈述。 | `<xb>` 过程体加密未解，`.mvtool` 未明文出现算子名；仅可严密归类为“基于 YUV `(U, V)` 与噪声增强的有监督颜色像素分类器族（如 GMM/MLP/LUT）”算法推断，不得虚构确凿算子调用事实。 |
-| **4. 虚构 `_Save`/`_Load` 模板化套话** | 第 3 节第 4 条写“*若实现 `_Save`/`_Load`，模型句柄以 `serialized_item_*` 二进制形式保存*”。 | [`Recognize_Color.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Recognize_Color.mvtool) **无 `_Save`/`_Load` 过程**；实测两个 `.mvapp` 压缩包内均**零个 `serialized_item_*` 文件**，仅靠 `<ToolTrainingData>` + `.hobj` 样本图固化并在加载时通过 `_Train_UpdateData` + `_Train` 即时重建模型。 |
-| **5. 未揭示中英文手册默认值冲突与 `"unknown"` 字面量** | 沿用 `.mvtool` `0.01` 但未比对官方手册 `0.001` 冲突；第 2.1 节把输出写为中文 `"未知"`；第 5 节图片相对路径失效且缺实验截图。 | 实测确认原生默认值为 `0.01`（官方手册 `0.001` 为文档笔误）；实测证明即使在中文版 Creator 中，被拒绝区域 `Recognized_Color` 输出的仍是**英文字面量 `"unknown"`**（若下游用 `Evaluate_Expression` 判断拒识状态必须比对 `'unknown'` 而非 `'未知'`）。 |
+| **1. `Noise_Augmentation_Factor` 归类错位** | 曾将其混入“内部辅助过程专属参数（不对外暴露）”，未说明其在界面上的实际交互位置。 | 实机（图 1~4）证明它是位于 ToolBoard **右上角“训练参数”栏**的直接可见/可编辑/可连线实数端口（默认 `0.0`，范围 `[0, 100]`），仅 `ToolHandle` 与 `_Train_*` 索引/图框参数为内部宿主管理字段。 |
+| **2. 未区分默认可见端口与 `+` 隐藏端口** | 曾把全部 `13` 个端口混为一表，未标注哪些默认折叠在 `+` 后。 | 经 `.mvapp` XML `hidden` 属性及实机界面的对比验证：`Detection_Region`、`Detection_ROI`、`Minimum_Ratio_of_Classified_Pixels`、`Ratio_of_Classified_Pixels`、`X`、`Y` 与 `Processing_Time` 默认折叠于 `+` 后（`Minimum_Score` 在新工具中为默认 `0.01` 且在 `car_fuse` 未展开状态下亦可折叠）。 |
+| **3. 算法实现事实与推断混写** | 曾直接将 HALCON `create_class_mlp`/`train_class_mlp`/`classify_image_class_mlp` 当作已验证事实陈述。 | `<xb>` 过程体加密未解，`.mvtool` 未明文出现算子名；仅可严密归类为“基于 YUV `(U, V)` 与噪声增强的有监督颜色像素分类器族（如 GMM/MLP/LUT）”算法推断，不得虚构确凿算子调用事实。 |
+| **4. 虚构 `_Save`/`_Load` 模板化套话** | 曾写“*若实现 `_Save`/`_Load`，模型句柄以 `serialized_item_*` 二进制形式保存*”。 | `Recognize_Color.mvtool` **无 `_Save`/`_Load` 过程**；实测两个 `.mvapp` 压缩包内均**零个 `serialized_item_*` 文件**，仅靠 `<ToolTrainingData>` + `.hobj` 样本图固化并在加载时通过 `_Train_UpdateData` + `_Train` 即时重建模型。 |
+| **5. 未揭示中英文手册默认值冲突与 `"unknown"` 字面量** | 沿用 `.mvtool` `0.01` 但未比对官方手册 `0.001` 冲突；把输出写为中文 `"未知"`；配图相对路径失效且缺实验截图。 | 实测确认原生默认值为 `0.01`（官方手册 `0.001` 为文档笔误）；实测证明即使在中文版 Creator 中，被拒绝区域 `Recognized_Color` 输出的仍是**英文字面量 `"unknown"`**（若下游用 `Evaluate_Expression` 判断拒识状态必须比对 `'unknown'` 而非 `'未知'`）。 |
 
 ---
 
 ## 7. 实机实验与异常边界行为矩阵
 
-> 以下全部现象均在 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中修改临时 `.mvapp` 实机运行 `F6` 捕获并逐帧核验。
+> 以下全部现象均在 `merlic_creator.exe` 中修改临时 `.mvapp` 实机运行 `F6` 捕获并逐帧核验。
 
 ### 图 5：传入 1 通道灰度图 `brake_disk_01.png` 触发报错 `100`
 
@@ -295,7 +295,7 @@ sequenceDiagram
 
 ### 7.2 对齐链路对比实验：不接对齐 vs 直传 `Alignment_Data` vs 串联 `Align_Image`（`cable_11.png` 实测）
 
-为验证 `Recognize_Color` 与上游对齐工具（[`Determine_Alignment_With_Straight_Border`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) / [`Align_Image`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md)）的协作差异，我们在倾斜/偏移测试帧 `cable_11.png` 上对比运行 4 组完整实验：
+为验证 `Recognize_Color` 与上游对齐工具（[`Determine_Alignment_With_Straight_Border`](../../../对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) / [`Align_Image`](../../../对齐/对齐图像/Align_Image.md)）的协作差异，我们在倾斜/偏移测试帧 `cable_11.png` 上对比运行 4 组完整实验：
 
 #### 图 8：不输入 `Alignment_Data`（单位阵 `[1,0,0,0,1,0]`）直接运行倾斜图 `cable_11.png`
 
@@ -328,14 +328,14 @@ sequenceDiagram
 
 2. **与【确定与直线边缘对齐】、【通过匹配确定对齐】、【对齐图像】是什么关系？**
    - 三者分工为**“位姿求解 →（直接矩阵传参 或 整图旋正）→ 颜色检测”**：
-     - [`Determine_Alignment_With_Straight_Border`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 与 [`Determine_Alignment_With_Matching`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md) 负责从图像中求解当前工件相对参考姿态的二维刚体变换矩阵 **`Alignment_Data`**；
-     - [`Align_Image`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md) 负责将该 `Alignment_Data` **实际重采样作用到整幅像素图像上**，生成旋正后的 `Aligned_Image` 与单位阵 `Adapted_Alignment_Data = [1, 0, 0, 0, 1, 0]`，主要服务于**本身不支持 `Alignment_Data` 端口的下游工具**（如深度学习异常检测、固定网格滤波等）；
-     - `Recognize_Color` 原生支持 `Alignment_Data` 端口，因此与 [`Align_Image`](file:///D:/Project/MVTecMERLICAnalysis/工具/对齐/对齐图像/Align_Image.md) 属于**替代关系（二选一消费上游对齐结果）而非必须串联关系**。
+     - [`Determine_Alignment_With_Straight_Border`](../../../对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) 与 [`Determine_Alignment_With_Matching`](../../../对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md) 负责从图像中求解当前工件相对参考姿态的二维刚体变换矩阵 **`Alignment_Data`**；
+     - [`Align_Image`](../../../对齐/对齐图像/Align_Image.md) 负责将该 `Alignment_Data` **实际重采样作用到整幅像素图像上**，生成旋正后的 `Aligned_Image` 与单位阵 `Adapted_Alignment_Data = [1, 0, 0, 0, 1, 0]`，主要服务于**本身不支持 `Alignment_Data` 端口的下游工具**（如深度学习异常检测、固定网格滤波等）；
+     - `Recognize_Color` 原生支持 `Alignment_Data` 端口，因此与 [`Align_Image`](../../../对齐/对齐图像/Align_Image.md) 属于**替代关系（二选一消费上游对齐结果）而非必须串联关系**。
 
 3. **不输入 `Alignment_Data` 也能用吗？**
    - **可以，并非必填**。以下三类场景不需要接 `Alignment_Data`：
      1. **来料机械治具定位固定**：工件每帧位置偏差远小于检测 ROI 半径余量；
-     2. **检测区域来自上游实时动态输出**：如 [`demonstrate_evaluate_expression.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/demonstrate_evaluate_expression.mvapp) 中 `Detection_ROI` 直接连接上游 [`Check_Presence_With_Gray_Features`](file:///D:/Project/MVTecMERLICAnalysis/工具/处理/检查/识别颜色/images/creator_recognize_color_upstream_roi.png) 检出的 `Accepted_ROIs`，天然随目标动态定位（见图 4）；
+     2. **检测区域来自上游实时动态输出**：如 `demonstrate_evaluate_expression.mvapp` 中 `Detection_ROI` 直接连接上游 [`Check_Presence_With_Gray_Features`](./images/creator_recognize_color_upstream_roi.png) 检出的 `Accepted_ROIs`，天然随目标动态定位（见图 4）；
      3. **上游已经过 `Align_Image` 或 `Rotate_Image` 把图像拉正回参考坐标**：此时 `Alignment_Data` 必须断开保持单位阵 `[1, 0, 0, 0, 1, 0]`，或直接连接 `Align_Image.Adapted_Alignment_Data`。
 
 4. **先经【对齐图像】旋正后再送给【识别颜色】，和直接传入【对齐数据 + 原图】效果一样吗？**

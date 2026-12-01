@@ -1,21 +1,21 @@
 # `Locate_With_Matching`（通过匹配定位）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「通过匹配定位」（`Locate_With_Matching`）工具  
-> **工具源文件**：[`Locate_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Locate_With_Matching.mvtool)（`34,180` B，`halcon_version="26.05.0.1"`，导出 **9** 个 `public` 过程；`<xb>` 过程体加密）  
-> **共享依赖库**：[`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl)（共用 7 个 `MeShares_Matching*` 过程）  
-> **官方手册**：[中文手册 `locate_with_matching.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Processing/Position_determination/locate_with_matching.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Locate_with_matching/locate_with_matching.html)  
-> **对照审查基准**：[`Locate_With_Matching.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/定位/通过匹配定位/Locate_With_Matching.md)  
-> **官方示例工程**：[`measure_distance_to_center_led.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_to_center_led.mvapp)  
-> **家族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/匹配族工具关联与算法原理深度解析.md)
+> **分析目标**：`merlic_creator.exe` 中的「通过匹配定位」（`Locate_With_Matching`）工具  
+> **工具源文件**：`Locate_With_Matching.mvtool`（`34,180` B，`halcon_version="26.05.0.1"`，导出 **9** 个 `public` 过程；`<xb>` 过程体加密）  
+> **共享依赖库**：`ToolShares.hdpl`（共用 7 个 `MeShares_Matching*` 过程）  
+> **官方手册**：`locate_with_matching.html`（中文手册 / 快速提示）  
+> **官方示例工程**：`measure_distance_to_center_led.mvapp`  
+> **家族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](../../../匹配族工具关联与算法原理深度解析.md)  
+> **交互与渲染机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 A：训练态独占 `_Train_Mouse*` 标定与红/绿光标评估）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **REA 原生二进制取证（`rea@6.10.1`）**：核实 [`halconcpp.dll`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/halconcpp.dll) 导出 `HShapeModel::FindShapeModel` / `HNCCModel::FindNccModel` 及 `HCalibData` 系列接口，[`halcon.dll`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/halcon.dll) 内嵌 `CIPFindShapeModel`、`CIPFindNCCModel` 与 `max_deformation` 参数符号；与 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm) 中 `[Locate_With_Matching] 'Matching failed'` / `'No object was found.'` 一致。
-   - **`.mvtool` 真实结构**：[`Locate_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Locate_With_Matching.mvtool) 定义 **9** 个 `public` 过程（`0` 个 `local` 过程，无 `_Save`/`_Load`/`_UpdateParams`），是 `MeShares_Matching*` 家族中**唯一原生接收 `Calibration_Data`** 的工具，同时也是唯一将 `Maximum_Number_Of_Objects` 默认值设为 **`1`**（范围 `[0, 100]`）的定位工具。
-   - **`.mvapp` 与 Creator 实机实证**：解析 `measure_distance_to_center_led.mvapp`（含 3 个复用同一中部 LED 原型的定位实例 `LED Center` / `LED Left` / `LED Right`，零 `serialized_item_*` 文件），并在 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中实测：**有标定 vs 清空 `Calibration_Data`** 使输出坐标从毫米 `(-0.5929, 0.5897)` 切换为像素 `(619.2518, 491.3641)`（且 `Orientation` 实测为**弧度** `0.04617 rad`）；清空 `Search_ROI` 并设 `Maximum_Number_Of_Objects = 3` 成功同时定位全部 3 颗 LED。
+   - **REA 原生二进制取证（`rea@6.10.1`）**：核实 `halconcpp.dll` 导出 `HShapeModel::FindShapeModel` / `HNCCModel::FindNccModel` 及 `HCalibData` 系列接口，`halcon.dll` 内嵌 `CIPFindShapeModel`、`CIPFindNCCModel` 与 `max_deformation` 参数符号；与 `tools_zh_CN.qm` 中 `[Locate_With_Matching] 'Matching failed'` / `'No object was found.'` 一致。
+   - **`.mvtool` 真实结构**：`Locate_With_Matching.mvtool` 定义 **9** 个 `public` 过程（`0` 个 `local` 过程，无 `_Save`/`_Load`/`_UpdateParams`），是 `MeShares_Matching*` 家族中**唯一原生接收 `Calibration_Data`** 的工具，同时也是唯一将 `Maximum_Number_Of_Objects` 默认值设为 **`1`**（范围 `[0, 100]`）的定位工具。
+   - **`.mvapp` 与 Creator 实机实证**：解析 `measure_distance_to_center_led.mvapp`（含 3 个复用同一中部 LED 原型的定位实例 `LED Center` / `LED Left` / `LED Right`，零 `serialized_item_*` 文件），并在 `merlic_creator.exe` 中实测：**有标定 vs 清空 `Calibration_Data`** 使输出坐标从毫米 `(-0.5929, 0.5897)` 切换为像素 `(619.2518, 491.3641)`（且 `Orientation` 实测为**弧度** `0.04617 rad`）；清空 `Search_ROI` 并设 `Maximum_Number_Of_Objects = 3` 成功同时定位全部 3 颗 LED。
 2. **算法级推断**：
    - 推断内部在 `MeShares_MatchingFindModel` 返回的像素级 `(Row, Column, AngleRad)` 基础上，当 `Calibration_Data` 非空时调用 HALCON 相机标定映射（类似 `image_points_to_world_plane`）进行去畸变与世界平面透视变换，并同时将标定后物理坐标写入输出点 ROI `Center_Points`（实测点 ROI 结构第 7–8 字段记录世界 `(Y, X)`）与独立 `X`、`Y` 实数元组。
 3. **未观测 / 未知项**：
@@ -27,9 +27,9 @@
 
 | 层级 | 组件 | 核心职责 |
 | :--- | :--- | :--- |
-| **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 调 `_Info`/`_Init`；加载工程时用 `Training_Image_5.hobj` + `Training_Search_ROI` 自动重构模型；把上游 `Determine_Pixel_Size` / `Calibrate_Camera` 的 `Calibration_Data` 及对齐矩阵 `Alignment_Data` 传入工具，并把 `Center_Points`（点 ROI）直接透传给下游几何测量工具（如 `Measure_Point_To_Point`）。 |
-| **工具逻辑层** | [`Locate_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Locate_With_Matching.mvtool) | 负责将 `Search_ROI` 随 `Alignment_Data` 变换，调用 `MeShares_MatchingFindModel` 查找 $1..100$ 个实例，再叠加 `Calibration_Data` 完成物理坐标转换并封装点 ROI `Center_Points`、`X`、`Y`、`Orientation`。 |
-| **共享匹配内核层** | [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) | 与 `通过匹配确定对齐`、`通过匹配计数` 完全共享相同的 7 个 `MeShares_Matching*` 过程及 `easyTouch` 交互管线。 |
+| **宿主层** | `merlic_creator.exe` | 调 `_Info`/`_Init`；加载工程时用 `Training_Image_5.hobj` + `Training_Search_ROI` 自动重构模型；把上游 `Determine_Pixel_Size` / `Calibrate_Camera` 的 `Calibration_Data` 及对齐矩阵 `Alignment_Data` 传入工具，并把 `Center_Points`（点 ROI）直接透传给下游几何测量工具（如 `Measure_Point_To_Point`）。 |
+| **工具逻辑层** | `Locate_With_Matching.mvtool` | 负责将 `Search_ROI` 随 `Alignment_Data` 变换，调用 `MeShares_MatchingFindModel` 查找 $1..100$ 个实例，再叠加 `Calibration_Data` 完成物理坐标转换并封装点 ROI `Center_Points`、`X`、`Y`、`Orientation`。 |
+| **共享匹配内核层** | `ToolShares.hdpl` | 与 `通过匹配确定对齐`、`通过匹配计数` 完全共享相同的 7 个 `MeShares_Matching*` 过程及 [`easyTouch` 交互管线](../../../../通用/EasyTouch交互与渲染机制深度解析.md)。 |
 
 ---
 
@@ -78,7 +78,7 @@
 
 ## 3. `.mvtool` 全部 9 个过程签名全集
 
-提取自 [`Locate_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Locate_With_Matching.mvtool)（共 `9` 个 `public` 过程，无 `local` 过程）：
+提取自 `Locate_With_Matching.mvtool`（共 `9` 个 `public` 过程，无 `local` 过程）：
 
 | # | 过程名 | 精确参数签名（`io` / `ic` → `oo` / `oc`） | 核心职责 / `ToolShares` 映射 |
 | :-: | :--- | :--- | :--- |
@@ -180,7 +180,7 @@ sequenceDiagram
 
 ## 6. 示例配置总结与对照原参考文档勘误
 
-- **示例工程全链路实测（[`measure_distance_to_center_led.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/measure_distance_to_center_led.mvapp)）**：由 `#2 Determine_Alignment_With_Matching`（`shape-based`，`44.940 ms`）提供刚体对齐，`#4 Determine_Pixel_Size` 用 `349.963 px` 标定框映射 `10 mm` 计算出 **`0.028574453 mm/px`** 并把物理原点设于图像中心 `(640, 512)`，`#3 Branch_On_Condition`（`left_or_right == 'left'`，`0.708 ms`）按条件触发左/右支路与 `#5 LED Center` 协作，最终 `#11 Measure_Point_To_Point` 测得两灯中心距 **`10.6751 mm`**：
+- **示例工程全链路实测（`measure_distance_to_center_led.mvapp`）**：由 `#2 Determine_Alignment_With_Matching`（`shape-based`，`44.940 ms`）提供刚体对齐，`#4 Determine_Pixel_Size` 用 `349.963 px` 标定框映射 `10 mm` 计算出 **`0.028574453 mm/px`** 并把物理原点设于图像中心 `(640, 512)`，`#3 Branch_On_Condition`（`left_or_right == 'left'`，`0.708 ms`）按条件触发左/右支路与 `#5 LED Center` 协作，最终 `#11 Measure_Point_To_Point` 测得两灯中心距 **`10.6751 mm`**：
   - **三路共享“中心 LED 单原型 (`Model_Edge_Contrast_Train = 36`, `Highest_Pyramid_Level = 6`, `use_polarity`)”的精细分工**：
 
 | 节点 | `Minimum_Edge_Length_Train` | `Search_ROI` 中心列 (`Col`) | `Orientation_Tolerance` | `Trigger_` 门控 | XML 实测坐标 `(X, Y)` & `Score` | XML 耗时 (`ms`) |
@@ -189,7 +189,7 @@ sequenceDiagram
 | `#6 LED Left` | `17` | `257.35 px` | **`180°`** | `Branch.Condition` | `(-11.5029, -0.5653) mm` (`0.99`) | `9.569` |
 | `#7 LED Right` | `17` | `989.27 px` | **`180°`** | `Branch.Default` | `(+9.9737, -0.5153) mm` (`0.97`) | `6.000` |
 
-- **对原参考文档 [`Locate_With_Matching.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/定位/通过匹配定位/Locate_With_Matching.md) 的关键勘误**：
+- **对历史参考表述的关键勘误**：
   1. 补充了**无 `_Save`/`_Load` 与无 `serialized_item_*`** 实证及与 `ToolShares.hdpl` 的 7 过程映射；
   2. 纠正“仅口头提支持标定”的缺失，用实测对比量化出有无 `Calibration_Data` 的坐标切换（含 `Center_Points` 12 元结构体世界坐标槽位）及 `Orientation` **弧度单位**实证；
   3. 修正原文档第 6 节第 217–218 行整句重复排版错误与失效配图路径，补齐 5 张实机多目标与无标定对照截图及全生命周期时序图。

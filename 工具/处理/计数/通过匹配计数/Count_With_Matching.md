@@ -1,21 +1,21 @@
 # `Count_With_Matching`（通过匹配计数）逆向分析与修正版技术说明
 
-> **分析目标**：[`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中的「通过匹配计数」（`Count_With_Matching`）工具  
-> **工具源文件**：[`Count_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Count_With_Matching.mvtool)（`33,328` B，`halcon_version="26.05.0.1"`，导出 **9** 个 `public` 过程；`<xb>` 过程体加密）  
-> **共享依赖库**：[`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl)（共用 7 个 `MeShares_Matching*` 过程）  
-> **官方手册**：[中文手册 `count_with_matching.html`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/manual/zh-cn/Content/Tool_reference/Processing/Counting/count_with_matching.html) | [快速提示](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/help/quick_info/zh-cn/Content/Tools/Count_with_matching/count_with_matching.html)  
-> **对照审查基准**：[`Count_With_Matching.md`（原参考文档）](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/计数/通过匹配计数/Count_With_Matching.md)  
-> **官方示例工程**：[`count_frozen_dough_with_training.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/count_frozen_dough_with_training.mvapp) | [`check_pen_parts.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_pen_parts.mvapp)  
-> **家族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/匹配族工具关联与算法原理深度解析.md)
+> **分析目标**：`merlic_creator.exe` 中的「通过匹配计数」（`Count_With_Matching`）工具  
+> **工具源文件**：`Count_With_Matching.mvtool`（`33,328` B，`halcon_version="26.05.0.1"`，导出 **9** 个 `public` 过程；`<xb>` 过程体加密）  
+> **共享依赖库**：`ToolShares.hdpl`（共用 7 个 `MeShares_Matching*` 过程）  
+> **官方手册**：`count_with_matching.html`（中文手册 / 快速提示）  
+> **官方示例工程**：`count_frozen_dough_with_training.mvapp` | `check_pen_parts.mvapp`  
+> **家族关联与算法总论**：[`匹配族工具关联与算法原理深度解析.md`](../../../匹配族工具关联与算法原理深度解析.md)  
+> **交互与渲染机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 A：训练态 `_Train_Mouse*` 与 `MERLICTraining` 前端联动）
 
 ---
 
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **REA 原生二进制取证（`rea@6.10.1`）**：通过 `inspect-native-exports` 与二进制字符串检索核实 [`halconcpp.dll`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/halconcpp.dll)（SHA-256 `12b39600...`）导出 `HShapeModel::FindShapeModel`、`HNCCModel::FindNccModel`、`HImage::DetermineShapeModelParams`，[`halcon.dll`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/halcon.dll)（SHA-256 `91678330...`）内嵌 `CIPFindShapeModel`、`CIPFindNCCModel`、`max_deformation`、`least_squares_%d` 等算子描述，并与 [`tools_zh_CN.qm`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/tools_zh_CN.qm) 中 `Internal error when executing find_shape_model` / `find_ncc_model` / `[Count_With_Matching] 'No object was found.'` 相互印证。
-   - **`.mvtool` 与 `.hdpl` 接口事实**：[`Count_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Count_With_Matching.mvtool) 共定义 **9** 个 `public` 过程（`0` 个 `local` 过程，**无 `_Save` / `_Load` / `_UpdateParams`**）；`_Train_MouseMoved` 第 8 个参数命名为 `Model_Edge_Length`（而 `_Train` 与 `Locate_With_Matching_Train_MouseMoved` 命名为 `Minimum_Edge_Length_Train`）。
-   - **`.mvapp` 工程与 Creator 实机实验**：抽取两个官方 `.mvapp` 证实训练仅固化 `<ToolTrainingData>` + `Training_Image_5.hobj`（**零个 `serialized_item_*`**），并在 [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) 中实测了面团正常计数（`Number=4`）、`Minimum_Score=0.86` 阈值裁剪（`Number=1`）、`Maximum_Number_Of_Objects=2` Top-K 截断、`frozen_dough_02.png` 长条面团零检出告警（`[3; 未找到对象。]`）及 `check_pen_parts.mvapp` 上游对齐联动计数。
+   - **REA 原生二进制取证（`rea@6.10.1`）**：通过 `inspect-native-exports` 与二进制字符串检索核实 `halconcpp.dll`（SHA-256 `12b39600...`）导出 `HShapeModel::FindShapeModel`、`HNCCModel::FindNccModel`、`HImage::DetermineShapeModelParams`，`halcon.dll`（SHA-256 `91678330...`）内嵌 `CIPFindShapeModel`、`CIPFindNCCModel`、`max_deformation`、`least_squares_%d` 等算子描述，并与 `tools_zh_CN.qm` 中 `Internal error when executing find_shape_model` / `find_ncc_model` / `[Count_With_Matching] 'No object was found.'` 相互印证。
+   - **`.mvtool` 与 `.hdpl` 接口事实**：`Count_With_Matching.mvtool` 共定义 **9** 个 `public` 过程（`0` 个 `local` 过程，**无 `_Save` / `_Load` / `_UpdateParams`**）；`_Train_MouseMoved` 第 8 个参数命名为 `Model_Edge_Length`（而 `_Train` 与 `Locate_With_Matching_Train_MouseMoved` 命名为 `Minimum_Edge_Length_Train`）。
+   - **`.mvapp` 工程与 Creator 实机实验**：抽取两个官方 `.mvapp` 证实训练仅固化 `<ToolTrainingData>` + `Training_Image_5.hobj`（**零个 `serialized_item_*`**），并在 `merlic_creator.exe` 中实测了面团正常计数（`Number=4`）、`Minimum_Score=0.86` 阈值裁剪（`Number=1`）、`Maximum_Number_Of_Objects=2` Top-K 截断、`frozen_dough_02.png` 长条面团零检出告警（`[3; 未找到对象。]`）及 `check_pen_parts.mvapp` 上游对齐联动计数。
 2. **算法级推断**：
    - 结合 `MeShares_MatchingTrainHelper` / `MeShares_MatchingFindModel` 与 `halcon.dll` 导出体系，推断 `shape-based` 分支基于图像归一化梯度方向特征在多层金字塔上执行亚像素变形约束查找（`max_deformation`），`correlation-based` 分支执行零均值归一化互相关（ZNCC）模板查找，二者统一利用目标最小外接旋转矩形交并比例受 `Maximum_Overlap` 控制进行非极大值抑制（NMS）。
 3. **未观测 / 未知项**：
@@ -27,9 +27,9 @@
 
 | 层级 | 组件 | 真实职责 |
 | :--- | :--- | :--- |
-| **宿主层** | [`merlic_creator.exe`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/bin/x64-win64/merlic_creator.exe) | 调用 `_Info` 读取配置，启动/打开工程时用 `Training_Image_5.hobj` 与 `Training_Search_ROI` 调用 `_Train_UpdateData` + `_Train` **内存即时重建模型**；管理训练画布交互与运行期 `Tool_State`、`Processing_Time`、`Default_Trigger`。 |
-| **工具封装层** | [`Count_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Count_With_Matching.mvtool) | 提供 9 个标准接口：把 `Alignment_Data` 刚体映射作用于 `Search_ROI`，并将多实例搜索上限 `Maximum_Number_Of_Objects`（`0..200`，默认 `50`）与 `Maximum_Overlap` 传入共享内核，输出 `Number`、`Score[]`、`Model_Edges` 与 `Orientation_Arrow`。 |
-| **共享匹配内核层** | [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) | 与 `通过匹配确定对齐`、`通过匹配定位` 共用 7 个 `MeShares_Matching*` 过程（`EstimateROI`、`MClicked`、`UpdateTrainData`、`RemoveTrainData`、`TrainHelper`、`FindModel`、`ClearModel`）。 |
+| **宿主层** | `merlic_creator.exe` | 调用 `_Info` 读取配置，启动/打开工程时用 `Training_Image_5.hobj` 与 `Training_Search_ROI` 调用 `_Train_UpdateData` + `_Train` **内存即时重建模型**；管理训练画布交互与运行期 `Tool_State`、`Processing_Time`、`Default_Trigger`。 |
+| **工具封装层** | `Count_With_Matching.mvtool` | 提供 9 个标准接口：把 `Alignment_Data` 刚体映射作用于 `Search_ROI`，并将多实例搜索上限 `Maximum_Number_Of_Objects`（`0..200`，默认 `50`）与 `Maximum_Overlap` 传入共享内核，输出 `Number`、`Score[]`、`Model_Edges` 与 `Orientation_Arrow`。 |
+| **共享匹配内核层** | `ToolShares.hdpl` | 与 `通过匹配确定对齐`、`通过匹配定位` 共用 7 个 `MeShares_Matching*` 过程（`EstimateROI`、`MClicked`、`UpdateTrainData`、`RemoveTrainData`、`TrainHelper`、`FindModel`、`ClearModel`），详见 [`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)。 |
 
 ---
 
@@ -74,7 +74,7 @@
 
 ### 2.3 底层匹配原理、`Maximum_Overlap` 抑制与参数耦合数学说明
 
-1. **两种训练模式本质**（完整推导见 [`匹配族工具关联与算法原理深度解析.md`](file:///D:/Project/MVTecMERLICAnalysis/工具/匹配族工具关联与算法原理深度解析.md)）：
+1. **两种训练模式本质**（完整推导见 [`匹配族工具关联与算法原理深度解析.md`](../../../匹配族工具关联与算法原理深度解析.md)）：
    - **`shape-based`（基于形状）**：提取高对比度边缘（梯度 $\ge \text{Model\_Edge\_Contrast\_Train}$ 且连通长度 $\ge \text{Minimum\_Edge\_Length\_Train}$）并构建多尺度金字塔模板；支持 `Deformation_Tolerance`（`[0, 10]` px，底层对应 HALCON `find_shape_model` 的 `max_deformation` 亚像素局部形变拟合）与 4 种极性模式（`use_polarity`、`ignore_global_polarity`、`ignore_local_polarity`、`ignore_color_polarity`）。
    - **`correlation-based`（基于相关性 ZNCC）**：模板与待测区域灰度均作零均值方差归一化后再求内积，对整体线性亮度漂移天然免疫、且适合粗糙纹理/无连续边界目标（如冷冻面团 `图 2`）；**此时 `Deformation_Tolerance` 及形状对比度训练参数均灰显失效**。
 2. **为什么是“最小外接矩形重叠率” `Maximum_Overlap`（`[0, 100]%`）？**：
@@ -91,7 +91,7 @@
 
 ## 3. `.mvtool` 全部 9 个过程签名全集
 
-提取自 [`Count_With_Matching.mvtool`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/Count_With_Matching.mvtool)（共 `9` 个 `public` 过程，`0` 个 `local` 过程）：
+提取自 `Count_With_Matching.mvtool`（共 `9` 个 `public` 过程，`0` 个 `local` 过程）：
 
 | # | 过程名 | 精确参数签名（`io` / `ic` → `oo` / `oc`） | 核心职责 / 对应 `ToolShares.hdpl` 内核 |
 | :-: | :--- | :--- | :--- |
@@ -182,8 +182,8 @@ sequenceDiagram
 ## 6. 官方示例配置与对照原参考文档勘误
 
 ### 6.1 两个官方 `.mvapp` 配置对比
-- [`count_frozen_dough_with_training.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/count_frozen_dough_with_training.mvapp)：`#1 Acquire_Image_From_File` → `#2 Zoom_Image`（`Zoom_Factor = 0.5`、`Interpolation_Method = 'constant'`，`5.608 ms` 将像素面积压缩至 $1/4$ 并平抑表面面粉高频斑点噪）→ `#3 Count Frozen Dough Pieces`。选用 `correlation-based`（`Highest_Pyramid_Level_Train = 5`、`Model_Edge_Contrast_Train = 38`、`Search_Edge_Contrast_Train = 41`、`Minimum_Score = 0.65`、`Maximum_Number_Of_Objects = 5`、`Alignment_Data` 未接），对 `frozen_dough _01.png` 检出 `Number = 4`（`[1.0, 0.85, 0.84, 0.81]`，`9.324 ms`）；同时其 `<RuntimeGUI>` 挂载了 `MERLICTraining`（`connectedTool = 3`），支持前端运行时直接切换训练模式在线重训新款面团。
-- [`check_pen_parts.mvapp`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/examples/mvapps/check_pen_parts.mvapp)：`#10 Acquire` → `#11 Determine_Alignment_With_Matching`（`shape-based`, `OriTol = 90°`, `10.157 ms`）→ 4 个并行 `Count_With_Matching` 分别在随动窄 `Search_ROI` 内计数各部件，再汇聚至 `#16 Evaluate_Expression`（`Spring_OK == 1 and Clip_OK == 1 and Thread_OK == 1 and Pen_Point_OK == 1`）：
+- `count_frozen_dough_with_training.mvapp`：`#1 Acquire_Image_From_File` → `#2 Zoom_Image`（`Zoom_Factor = 0.5`、`Interpolation_Method = 'constant'`，`5.608 ms` 将像素面积压缩至 $1/4$ 并平抑表面面粉高频斑点噪）→ `#3 Count Frozen Dough Pieces`。选用 `correlation-based`（`Highest_Pyramid_Level_Train = 5`、`Model_Edge_Contrast_Train = 38`、`Search_Edge_Contrast_Train = 41`、`Minimum_Score = 0.65`、`Maximum_Number_Of_Objects = 5`、`Alignment_Data` 未接），对 `frozen_dough _01.png` 检出 `Number = 4`（`[1.0, 0.85, 0.84, 0.81]`，`9.324 ms`）；同时其 `<RuntimeGUI>` 挂载了 `MERLICTraining`（`connectedTool = 3`），支持前端运行时直接切换训练模式在线重训新款面团。
+- `check_pen_parts.mvapp`：`#10 Acquire` → `#11 Determine_Alignment_With_Matching`（`shape-based`, `OriTol = 90°`, `10.157 ms`）→ 4 个并行 `Count_With_Matching` 分别在随动窄 `Search_ROI` 内计数各部件，再汇聚至 `#16 Evaluate_Expression`（`Spring_OK == 1 and Clip_OK == 1 and Thread_OK == 1 and Pen_Point_OK == 1`）：
 
 | 并联分支节点 | `Model_Edge_Contrast_Train` | `Minimum_Score` | `Maximum_Number_Of_Objects` | `Deformation_Tolerance` / `Maximum_Overlap` | XML 耗时 (`ms`) | 分件标定工程意图 |
 | :--- | :---: | :---: | :---: | :---: | ---: | :--- |
@@ -192,13 +192,13 @@ sequenceDiagram
 | `#14 Check Thread` | `34` | `0.900` | `1` | `1` px / **`1%`** | `5.815` | 螺纹段高对比且禁止滑牙重叠，重叠上限压至 `1%`。 |
 | `#15 Check Pen Point` | `43` | `0.870` | `50` | `1` px / `50%` | `3.872` | 前端圆锥笔尖边缘锐利，用 `paraxial_rect` `Search_ROI` 快速定检。 |
 
-### 6.2 原参考文档 [`Count_With_Matching.md`](file:///D:/Project/MVTec%20MERLIC工具说明/分析/通用/工具/处理/计数/通过匹配计数/Count_With_Matching.md) 审查勘误
+### 6.2 对历史参考表述的审查勘误
 
-| 审查条目 | 原参考文档缺陷 | 本文实证修正 |
+| 审查条目 | 原参考表述缺陷 | 本文实证修正 |
 | :--- | :--- | :--- |
-| **1. 虚构 `_Save`/`_Load` 与 `.ser` 持久化** | 第 3 节与第 6 节第 205 行写入“*若实现 `_Save`/`_Load`，模型句柄以 `serialized_item_*` 保存*”。 | 本工具**无 `_Save`/`_Load` 过程**，且两个 `.mvapp` 压缩包内**无任何 `serialized_item_*`**，均依赖 `Training_Image_5.hobj` 加载重建。 |
-| **2. 未区分默认可见与 `+` 隐藏端口** | 第 2.1 节将所有端口混为一表，未标注哪些默认折叠在 `+` 中。 | 已按官方 UI 与 XML `hidden` 严格拆分（如 `Maximum_Number_Of_Objects` 默认 50 且折叠、`Maximum_Overlap` 与 `Deformation_Tolerance` 默认折叠等）。 |
-| **3. 缺失 `ToolShares.hdpl` 与 HALCON 原生佐证** | 仅泛泛列“等价 `create_shape_model`”，未指出与 `Alignment`/`Locate` 共享 7 个 `MeShares_Matching*` 内核及 `halcon.dll`/`halconcpp.dll` 导出体系。 | 已补充 REA PE 取证（`FindShapeModel`、`FindNccModel`、`max_deformation`）与 [`ToolShares.hdpl`](file:///E:/Softwares/MVTec/merlic/MERLIC-26.10/tools/.internal/ToolShares.hdpl) 一一映射。 |
+| **1. 虚构 `_Save`/`_Load` 与 `.ser` 持久化** | 写入“*若实现 `_Save`/`_Load`，模型句柄以 `serialized_item_*` 保存*”。 | 本工具**无 `_Save`/`_Load` 过程**，且两个 `.mvapp` 压缩包内**无任何 `serialized_item_*`**，均依赖 `Training_Image_5.hobj` 加载重建。 |
+| **2. 未区分默认可见与 `+` 隐藏端口** | 将所有端口混为一表，未标注哪些默认折叠在 `+` 中。 | 已按官方 UI 与 XML `hidden` 严格拆分（如 `Maximum_Number_Of_Objects` 默认 50 且折叠、`Maximum_Overlap` 与 `Deformation_Tolerance` 默认折叠等）。 |
+| **3. 缺失 `ToolShares.hdpl` 与 HALCON 原生佐证** | 仅泛泛列“等价 `create_shape_model`”，未指出与 `Alignment`/`Locate` 共享 7 个 `MeShares_Matching*` 内核及 `halcon.dll`/`halconcpp.dll` 导出体系。 | 已补充 REA PE 取证（`FindShapeModel`、`FindNccModel`、`max_deformation`）与 `ToolShares.hdpl` 一一映射。 |
 | **4. 配图链路失效、重复段落且缺边界实测** | 第 5 节使用无效路径 `../../../../../assets/...`，第 6 节第 209–210 行整句重复复制；未体现 `check_pen_parts` 4 路分件阈值策略。 | 全量替换为 7 张真实 `PrintWindow` 与手册图，补充 4 路参数差异表及阈值/Top-K 截断/零检出 `Tool_State` 实证。 |
 
 ---
