@@ -16,10 +16,14 @@
    - **REA 原生二进制取证（`rea@6.10.1`）**：核实 `halconcpp.dll` 导出 `HShapeModel::FindShapeModel` / `HNCCModel::FindNccModel` 及 `HCalibData` 系列接口，`halcon.dll` 内嵌 `CIPFindShapeModel`、`CIPFindNCCModel` 与 `max_deformation` 参数符号；与 `tools_zh_CN.qm` 中 `[Locate_With_Matching] 'Matching failed'` / `'No object was found.'` 一致。
    - **`.mvtool` 真实结构**：`Locate_With_Matching.mvtool` 定义 **9** 个 `public` 过程（`0` 个 `local` 过程，无 `_Save`/`_Load`/`_UpdateParams`），是 `MeShares_Matching*` 家族中**唯一原生接收 `Calibration_Data`** 的工具，同时也是唯一将 `Maximum_Number_Of_Objects` 默认值设为 **`1`**（范围 `[0, 100]`）的定位工具。
    - **`.mvapp` 与 Creator 实机实证**：解析 `measure_distance_to_center_led.mvapp`（含 3 个复用同一中部 LED 原型的定位实例 `LED Center` / `LED Left` / `LED Right`，零 `serialized_item_*` 文件），并在 `merlic_creator.exe` 中实测：**有标定 vs 清空 `Calibration_Data`** 使输出坐标从毫米 `(-0.5929, 0.5897)` 切换为像素 `(619.2518, 491.3641)`（且 `Orientation` 实测为**弧度** `0.04617 rad`）；清空 `Search_ROI` 并设 `Maximum_Number_Of_Objects = 3` 成功同时定位全部 3 颗 LED。
+   - **Frida 运行态动态插桩实证（`merlic_creator.exe` + `measure_distance_to_center_led.mvapp` 及 `correlation-based` 多目标变体）**：钩取 `HDevEngineCpp::HDevProcedureCall::Execute` 与 `halcon.dll::HLICallProcedure` 直接观测训练与运行全算子链：
+     1. **训练期**：因本工具无 `Size_Tolerance`，`shape-based` 仅调用 `create_shape_model`（**不创建** `create_scaled_shape_model`），随后调用 `get_shape_model_params`、`get_shape_model_contours` 与 `affine_trans_contour_xld`；`correlation-based` 调用 `create_ncc_model` 与 `gen_contour_region_xld(['border'])`；
+     2. **运行期查找**：前置用 `gen_rectangle2` + `reduce_domain` + `access_channel([1])` 限定搜索区，再调用 `find_shape_model(..., ['least_squares', 'max_deformation 1'], 0, 0.8)`（注意采用 `least_squares` 亚像素精度与 `Greediness = 0.8`，未使用 `find_local_deformable_model`）或 `find_ncc_model(..., [NumMatches], [MaxOverlap/100], 'true', 0)`；
+     3. **后处理与标定映射**：按找到实例数循环调用 `vector_angle_to_rigid`、`affine_trans_contour_xld`（无 `hom_mat2d_scale`）与 `gen_contour_polygon_xld` 生成轮廓及方向箭头，并在 `Calibration_Data` 非空时以像素坐标数组**批量调用一次 `image_points_to_world_plane`** 转出物理世界坐标。
 2. **算法级推断**：
-   - 推断内部在 `MeShares_MatchingFindModel` 返回的像素级 `(Row, Column, AngleRad)` 基础上，当 `Calibration_Data` 非空时调用 HALCON 相机标定映射（类似 `image_points_to_world_plane`）进行去畸变与世界平面透视变换，并同时将标定后物理坐标写入输出点 ROI `Center_Points`（实测点 ROI 结构第 7–8 字段记录世界 `(Y, X)`）与独立 `X`、`Y` 实数元组。
+   - 未通过鼠标操作动态触发的 EasyTouch 选区交互（`_Train_MouseMoved` / `_Train_MouseClicked` $\to$ `MeShares_MatchingEstimateROI` / `MeShares_MatchingMClicked`）结合过程签名推断内部依赖 HALCON 参数自动估算机制；当 `Calibration_Data` 为空（已在 Creator 实机验证退化为像素坐标）时推断内部跳过 `image_points_to_world_plane` 直接以 `(Col, Row)` 组装输出。
 3. **未观测 / 未知项**：
-   - `.mvtool` `<xb>` 加密体未解密，`Calibration_Data` 存在时 `Orientation` 输出相对标定世界坐标轴还是图像坐标轴的细粒度符号约定（未对大俯仰斜拍镜头标定做实测验证）保留为未观测细节。
+   - `.mvtool` `<xb>` 加密体未解密，EasyTouch 三色评分公式细节及 `Calibration_Data` 存在大倾角透视畸变标定时 `Orientation` 的坐标轴基准转换细节保留为未观测项。
 
 ---
 
@@ -74,6 +78,51 @@
    - **单位区别**：输入 `Orientation_Tolerance`（`0..180`）以**度（°）**为单位；但输出端口 `Orientation`（`sem_type="angle"`）从工程 XML 与 Creator 实测值（如 `LED Left = -0.116384 rad`、`LED Right = 0.102385 rad`、`LED Center = 0.046170 rad`）证实为**弧度（rad）**！下游若用 `Evaluate_Expression` 换算角度需乘以 `180/π`（或用 `deg()`）。
    - **标定双重编码**：连接 `Calibration_Data` 后，输出元组 `X`、`Y` 直接转为**世界物理单位（如 mm，平面坐标系随 `Determine_Pixel_Size` 设定）**；同时 `Center_Points` 这个点 ROI 元组在保留像素参考 `[Row, Col]` 的基础上，其标定字段（12 元 ROI 中的 `[6..10]` 字段）也自动写入对应的世界坐标（如 XML 实测 `['point', '530.03', '989.04', '-1', '-1', '-1', '-0.5153', '9.9737', ...]`），从而让下游 `Measure_Point_To_Point` 能直接计算真实毫米间距（`Distance = 10.675 mm`）。
 
+### 2.4 HALCON 匹配算法底层调用链与多目标/标定原理实证（Frida 运行时解码）
+
+> 说明：以下算子调用与实时入参均直接捕获自对 `merlic_creator.exe`（`measure_distance_to_center_led.mvapp` 原工程及其 `correlation-based` + `Maximum_Number_Of_Objects=3` 变体）的 Frida 运行时跟踪。
+
+#### （1）工程加载与训练期模板创建（`_Train` $\to$ `MeShares_MatchingTrainHelper`）
+与 [`Determine_Alignment_With_Matching`](../../../对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)（需同时创建 `create_scaled_shape_model` + `create_shape_model`）不同，由于 `Locate_With_Matching` **不包含 `Size_Tolerance` 参数**，训练期只构建单一类型模板：
+1. **`shape-based` 模式**（实测 `#5 LED Center` 启动序列，`EXEC #129`, `totalOps=140`）：
+   - `gen_rectangle2` + `access_channel([1])` + `reduce_domain` 截取训练区单通道图像；
+   - `create_shape_model([6], [-3.141593], [6.283185], ['auto'], ['auto'], ['use_polarity'], [36, 36, 29], [3])`：预烘焙 `Highest_Pyramid_Level_Train = 6`、全圆角度 `[-π, 2π]`、`Contrast = [36, 36, 29]`（`Model_Edge_Contrast_Train = 36`, `Minimum_Edge_Length_Train = 29`）、`MinContrast = 3`（`Search_Edge_Contrast_Train`）；
+   - `get_shape_model_params` + `get_shape_model_contours(..., 1)` + `affine_trans_contour_xld([1, 0, 536.5, 0, 1, 611])` 提取并平移参考边缘至训练中心 `(536.5, 611)`。
+2. **`correlation-based` 模式**（实测变体工程 `#5` 启动序列，`EXEC #129`, `totalOps=131`）：
+   - `create_ncc_model([6], [0], [6.283185], ['auto'], ['use_polarity'])`（同样预烘焙 `360°` 全角度）；
+   - 前后调用 `gen_contour_region_xld(['border'])` 提取训练 ROI 外框轮廓作为参考边框。
+
+#### （2）运行期搜索域跟随与双算法查找（`Locate_With_Matching` $\to$ `MeShares_MatchingFindModel`）
+1. **搜索框随动与图像裁剪**：若上游传入 `Alignment_Data` 且本地设了 `Search_ROI`，运行期先用 `gen_rectangle2` 构建对齐变换后的搜索区（如 `#5` 实测 `gen_rectangle2([502.188354], [611.422026], [0], [46.377563], [69.819943])`）并执行 `reduce_domain` + `access_channel([1])` 仅在局部 ROI 的第 1 通道图像内查找；若 `Search_ROI` 与 `Processing_Region` 均为空，则直接搜索全图。
+2. **形状匹配路径实测入参**（`EXEC #131`, `#5 LED Center`）：
+   ```text
+   find_shape_model(ModelID, -0.523599, 1.047198, 0.5, 1, 0.5, ['least_squares', 'max_deformation 1'], 0, 0.8)
+   ```
+   - `AngleStart = -rad(Orientation_Tolerance)`（`-30° = -0.523599 rad`），`AngleExtent = 2*rad(Orientation_Tolerance)`（`60° = 1.047198 rad`）；
+   - **精度等级差异实证**：`SubPixel` 实测传入 **`['least_squares', 'max_deformation 1']`**（而 `Determine_Alignment_With_Matching` 传入 `'least_squares_very_high'`），`Deformation_Tolerance`（`0..10`）仍直接映射为 `'max_deformation <N>'`，**未使用局部可变形模型**；`Greediness` 固定为 `0.8`。
+3. **相关性匹配 + 多目标路径实测入参**（变体工程 `MaxObjects=3`, `Maximum_Overlap=40`, `Orientation_Tolerance=180`）：
+   ```text
+   find_ncc_model(ModelID, -3.141593, 6.283185, 0.5, 3, 0.4, 'true', 0)
+   ```
+   - `NumMatches` 直接映射 `Maximum_Number_Of_Objects = 3`；`MaxOverlap` 直接按百分比除以 `100` 传入 `0.4`（`Maximum_Overlap = 40%`）；`SubPixel = 'true'`。
+
+#### （3）多目标轮廓循环组装与批量世界平面标定转换
+在一次全图 3 目标查找返回 3 组 `(FoundRow[i], FoundCol[i], FoundAngle[i])` 后（实测 `EXEC #130`, `totalOps=590`）：
+1. **逐实例可视化几何生成（循环 `i = 0..N-1`）**：
+   - 对每个实例依次执行 `vector_angle_to_rigid([536.5], [611], [0], [FoundRow_i], [FoundCol_i], [FoundAngle_i])` $\to$ `affine_trans_contour_xld`（无 `hom_mat2d_scale`）生成当前目标轮廓 `Model_Edges[i]`，并调用 `gen_contour_polygon_xld` 生成各实例的方向箭头 `Orientation_Arrow[i]`。
+2. **批量相机标定去畸变转换（循环外单次向量调用）**：
+   - 当 `Calibration_Data` 非空时，工具把全部匹配点像素行/列打包为两个向量一次性传入 **`image_points_to_world_plane`**：
+     ```text
+     image_points_to_world_plane(
+       ['area_scan_telecentric_division', 1, 0, 0.028574, 0.028574, 640, 512, 1280, 1024],
+       [0, 0, 1, 180, 0, 0, 0],
+       [536.500064, 535.507434, 537.304263],
+       [610.999834, 235.15446, 988.584091],
+       'm'
+     )
+     ```
+   - 将返回的物理世界坐标 `(X, Y)` 向量输出到 `X`、`Y` 端口，并同步填充到各个 `Center_Points` 12 元点 ROI 的标定字段中。
+
 ---
 
 ## 3. `.mvtool` 全部 9 个过程签名全集
@@ -124,11 +173,11 @@
 %%{init: {'themeVariables': {'fontSize': '15px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
     INIT["1. _Info() / _Init(ToolHandle)<br/>初始化句柄，打开工程时重绘 Training_Search_ROI"]
-    TRAIN["2. _Train_UpdateData -> _Train(...)<br/>MeShares_MatchingTrainHelper 构建 Shape/NCC 模型"]
-    EXEC["3. Locate_With_Matching 主执行<br/>Alignment_Data 映射 Search_ROI -> MeShares_MatchingFindModel"]
+    TRAIN["2. _Train_UpdateData -> _Train(...)<br/>create_shape_model / create_ncc_model（无缩放模型）"]
+    EXEC["3. Locate_With_Matching 主执行<br/>gen_rectangle2/reduce_domain -> find_shape_model / find_ncc_model"]
     CHK{"找到 >= 1 个实例?"}
     CAL{"Calibration_Data 非空?"}
-    WORLD["像素 (Row, Col) 经相机标定去畸变转世界坐标 (X, Y)<br/>同步写入 Center_Points 标定字段"]
+    WORLD["逐实例 vector_angle_to_rigid + affine_trans_contour_xld 生成轮廓<br/>批量 image_points_to_world_plane 转世界坐标并写入 Center_Points"]
     PIX["直接输出图像像素坐标 X=Col, Y=Row"]
     ERR["输出空元组, Tool_State 返回错误码 (未找到对象 / 匹配失败)"]
 
@@ -155,7 +204,7 @@ sequenceDiagram
     Creator->>Tool: _Info() / _Init(ToolHandle)
     Creator->>Tool: _Train_UpdateData(Training_Image_5.hobj, Training_Search_ROI)
     Creator->>Tool: _Train(6 项训练参数)
-    Tool->>HDPL: MeShares_MatchingTrainHelper(...) -> 重建内存模型
+    Tool->>HDPL: MeShares_MatchingTrainHelper -> create_shape_model / create_ncc_model
 
     Note over User,HDPL: 阶段 B：easyTouch 交互（或外部条件门控触发）
     User->>Creator: 训练态鼠标悬停 / 点击选区
@@ -165,9 +214,11 @@ sequenceDiagram
     Note over User,Down: 阶段 C：F6 / F5 执行与坐标映射
     loop 每帧运行 (或由 Trigger_ 门控唤醒)
         Creator->>Tool: Locate_With_Matching(Image, Search_ROI, Calibration_Data, Alignment_Data, ...)
-        Tool->>HDPL: MeShares_MatchingFindModel(...) -> Row, Col, Angle(rad), Score
+        Tool->>HDPL: gen_rectangle2 + reduce_domain -> find_shape_model / find_ncc_model
+        HDPL->>HDPL: 循环 vector_angle_to_rigid + affine_trans_contour_xld + gen_contour_polygon_xld
         alt Calibration_Data 非空
-            Tool-->>Creator: 去畸变映射物理坐标 (X, Y) + 写入 Center_Points[6..7]
+            Tool->>HDPL: 批量 image_points_to_world_plane(像素向量) -> 世界坐标 (X, Y)
+            Tool-->>Creator: 输出物理坐标 (X, Y) + 写入 Center_Points[6..7]
         else 未标定
             Tool-->>Creator: 返回图像像素坐标 (X=Col, Y=Row)
         end
@@ -192,7 +243,8 @@ sequenceDiagram
 - **对历史参考表述的关键勘误**：
   1. 补充了**无 `_Save`/`_Load` 与无 `serialized_item_*`** 实证及与 `ToolShares.hdpl` 的 7 过程映射；
   2. 纠正“仅口头提支持标定”的缺失，用实测对比量化出有无 `Calibration_Data` 的坐标切换（含 `Center_Points` 12 元结构体世界坐标槽位）及 `Orientation` **弧度单位**实证；
-  3. 修正原文档第 6 节第 217–218 行整句重复排版错误与失效配图路径，补齐 5 张实机多目标与无标定对照截图及全生命周期时序图。
+  3. 修正原文档第 6 节第 217–218 行整句重复排版错误与失效配图路径，补齐 5 张实机多目标与无标定对照截图及全生命周期时序图；
+  4. 补充 **Frida 运行时 HALCON 底层实证**（`measure_distance_to_center_led.mvapp` 及 `correlation-based`/多目标变体）：证实训练期不创建缩放模型、查找期使用 `find_shape_model(..., ['least_squares', 'max_deformation N'], 0, 0.8)`（区别于对齐工具的 `least_squares_very_high`）或 `find_ncc_model`、以及多目标输出时循环构建轮廓后**单次批量调用 `image_points_to_world_plane`** 的完整实现机理。
 
 ---
 

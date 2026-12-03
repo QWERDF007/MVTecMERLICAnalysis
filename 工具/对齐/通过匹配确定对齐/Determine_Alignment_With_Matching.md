@@ -12,13 +12,19 @@
 ## 0. 实证边界声明（观测事实 vs 算法推断 vs 未知项）
 
 1. **直接观测事实**：
-   - **`.mvtool` 与 `.hdpl` 接口元数据**：提取了 `Determine_Alignment_With_Matching.mvtool` 全部 9 个过程签名与 `<docu>` 范围约束，以及 `ToolShares.hdpl` 中全部 7 个 `MeShares_Matching*` 共享过程签名。
+   - **`.mvtool` 与 `.hdpl` 接口元数据**：提取了 `Determine_Alignment_With_Matching.mvtool` 全部 9 个过程签名与 `<docu>` 范围约束，以及 `ToolShares.hdpl` 中全部 7 个 `MeShares_Matching*` 共享过程签名；`halconc.dll` 导出表包含 153 个匹配相关 C 算子符号（如 `T_create_shape_model`、`T_create_scaled_shape_model`、`T_create_ncc_model`、`T_find_shape_model`、`T_find_scaled_shape_model`、`T_find_ncc_model`、`T_determine_shape_model_params`、`T_determine_ncc_model_params`、`T_vector_angle_to_rigid` 等）。
    - **全部 11 个官方 `.mvapp` 工程持久化特征**：解析了 `examples/mvapps/`（10 个）与 `examples/recipes/verify_chip_number.mvapp`（1 个）中 `merlic_program.xml` 与包内 `Training_Image_5.hobj`——确认**所有 11 个工程均无 `serialized_item_*` 文件**，仅持久化训练图像与 `Training_ROI`。
    - **本地化与实机实验**：核验 `tools_zh_CN.qm` / `tools_en_US.qm` 报错文本，并在 `merlic_creator.exe` 中完成空白遮挡报错、角度容差耗时对比（`180°` vs `5°`）与灰度反转极性匹配实测。
+   - **Frida 运行态动态插桩实证（`merlic_creator.exe` + `check_bent_leads.mvapp` 及变体工程）**：在工程加载训练（`_Init` / `_Train`）及 `F6` 运行期间钩取 `HDevEngineCpp::HDevProcedureCall::Execute` 与 `halcon.dll::HLICallProcedure`，**直接观测并解码了全部 3 条匹配路线的 HALCON 原生算子链与实时参数**：
+     1. **`shape-based` 训练期**：同步调用 `create_scaled_shape_model`（`[-π, 2π]`、`[0.833333, 1.2]`）与 `create_shape_model` 双模板预创建，并执行 `get_shape_model_params`、`get_shape_model_contours` 与 `affine_trans_contour_xld`；
+     2. **`shape-based` + `Size_Tolerance = 0` 执行期**：调用 `find_shape_model(..., 'least_squares_very_high', 'max_deformation 5', 0, 0.8)`（`NumMatches = 1`），**实测未使用 `find_local_deformable_model`**；
+     3. **`shape-based` + `Size_Tolerance = 10` 执行期**：切换为 `find_scaled_shape_model(..., 0.909091, 1.1, ...)`，并在随后的 `hom_mat2d_scale` 中带入测得尺度（如 `[0.9996]`）；
+     4. **`correlation-based` 训练与执行期**：训练期调用 `create_ncc_model` 与 `gen_contour_region_xld(['border'])`，执行期调用 `find_ncc_model(..., 'true', 0)`；
+     5. **对齐矩阵与结果输出**：全分支统一调用 `access_channel([1])`、`vector_angle_to_rigid`、`hom_mat2d_scale` + `affine_trans_contour_xld` 与 `gen_contour_polygon_xld`。
 2. **算法级推断**：
-   - 结合 `Matching_Method_Train`（`shape-based` / `correlation-based`）、`MeShares_MatchingFindModel` / `MeShares_MatchingTrainHelper` 签名与手册描述，推断底层分别调用 HALCON 形状模板匹配（归一化梯度方向金字塔，`Deformation_Tolerance` / `Size_Tolerance` 仅在 `shape-based` 生效）与灰度归一化互相关匹配（NCC），再由检出的最优单实例 `(Row, Column, AngleRad)` 构造 6 元 `hom_mat2d` 刚体矩阵（含尺寸容差时带等比缩放）。
+   - 未通过界面鼠标操作触发的交互式 EasyTouch 选区阶段（`_Train_MouseMoved` / `_Train_MouseClicked` $\to$ `MeShares_MatchingEstimateROI` / `MeShares_MatchingMClicked`），结合过程签名与 `halconc.dll` 导出符号 `T_determine_shape_model_params` / `T_determine_ncc_model_params` 推断其候选区对比度、层数和质量色计算依赖 HALCON 模板参数估计族能力；`correlation-based` 模式沿用 NCC 无缩放/无形变特性忽略 `Deformation_Tolerance` / `Size_Tolerance`（与手册声明一致）。
 3. **未观测 / 未知项**：
-   - `.mvtool` 与 `.hdpl` 的 `<xb>` 字节码未作解密，因此 `MeShares_MatchingEstimateROI` 内部绿/黄/红三色质量评分公式与内部尺度采样步长不作源码级断言。
+   - `.mvtool` 与 `.hdpl` 的 `<xb>` 字节码未作解密；本次 Frida 未捕获鼠标点击交互期的 `_Train_MouseMoved` / `_Train_MouseClicked` 实时调用流，因此 `MeShares_MatchingEstimateROI` 内部三色质量阈值公式及异常/低分失败跳转细节不作源码级断言。
 
 ---
 
@@ -69,11 +75,57 @@
 
 | 对比维度 | `shape-based`（基于形状，默认） | `correlation-based`（基于相关性 / NCC） |
 | :--- | :--- | :--- |
-| **底层特征本质**（*推断*） | 亚像素边缘点集相对重心的偏移与**归一化梯度方向向量**（仅保留梯度幅值 $\ge$ `Model_Edge_Contrast_Train` 且连通长度 $\ge$ `Minimum_Edge_Length_Train` 的边缘）。 | 模板 ROI 内部全部像素的**灰度值分布关系**（归一化互相关系数 NCC）。 |
+| **底层特征与算子（已实证）** | 调用 **`create_shape_model` / `create_scaled_shape_model`** + **`find_shape_model` / `find_scaled_shape_model`**；基于亚像素梯度边缘与归一化方向向量，仅保留对比度 $\ge$ `Model_Edge_Contrast_Train` 且连通长度 $\ge$ `Minimum_Edge_Length_Train` 的边缘。 | 调用 **`create_ncc_model`** + **`find_ncc_model`**；基于模板 ROI 内像素**灰度值归一化互相关（NCC）**，不抽取边缘特征，同时用 `gen_contour_region_xld('border')` 生成 ROI 边界轮廓用于展示。 |
 | **光照与遮挡鲁棒性** | 对全局线性明暗变化天然免疫；允许一定比例遮挡（由 `Minimum_Score` 控制可见比率下限，如 `0.25–0.5`）。 | 对整体线性亮暗漂移具备归一化抗性；适合轮廓破碎、边缘微弱但内部**灰度纹理/字符/图案清晰**的目标（如日期喷码、磨砂表面）。 |
 | **极性模式支持** | 支持 `use_polarity`（单通道同极性）、`ignore_global_polarity`（单通道整体反色）、`ignore_local_polarity`（单通道局部反色）与 **`ignore_color_polarity`（多通道彩色边缘对比度变化）**。 | 主要基于单通道灰度关系，在旋转搜索及对比度参数上表现不同（见手册明确说明 `Deformation_Tolerance` 与 `Size_Tolerance` **仅在 `shape-based` 下有效**）。 |
-| **形变与尺度支持** | 支持 `Deformation_Tolerance`（`0..5 px`，允许局部微变形）与 `Size_Tolerance`（`0..20 px`，仅此时 `Alignment_Data` 可含等比缩放分量）。 | **不支持**变形容差与尺寸容差（设置将被忽略）。 |
-| **金字塔粗精搜索** | 沿图像金字塔从顶层 `Highest_Pyramid_Level_Train`（`auto` 或 `2..8`）向下搜索并在亚像素精度精修 `(Row, Col, Angle)`。 | 同样利用多尺度金字塔（在 `Orientation_Tolerance` 范围内旋转搜索）加速匹配。 |
+| **形变与尺度支持** | `Deformation_Tolerance`（`0..5 px`）通过 `SubPixel` 选项 **`['least_squares_very_high', 'max_deformation N']`** 实现（未使用局部可变形模型）；`Size_Tolerance`（`0..20` `%`）按百分比触发 **`find_scaled_shape_model`** 匹配缩放，但核心 `Alignment_Data` 仍由 `vector_angle_to_rigid` 构造刚体矩阵，`hom_mat2d_scale` 仅叠加于轮廓展示。 | **不支持**变形容差与尺寸容差（设置将被忽略）。 |
+| **金字塔粗精搜索** | 训练时沿金字塔（`Highest_Pyramid_Level_Train` = `auto` / `2..8`）预先构建 `360°`（`[-π, 2π]`）模板，运行时固定 `Greediness = 0.8` 剪枝并在亚像素最高精度 `least_squares_very_high` 精修位姿。 | 同样利用多尺度金字塔（预烘焙 `[-π, 2π]`），运行时以 `SubPixel = 'true'` 在 `±Orientation_Tolerance` 窗口内搜索。 |
+
+### 2.4 HALCON 匹配算法底层调用链与参数映射实证（Frida 运行时解码）
+
+> 说明：本节算子名称与入参均直接捕获自对运行中 `merlic_creator.exe`（以 `check_bent_leads.mvapp` 及其 `Size_Tolerance = 10`、`correlation-based` 变体工程为样本）进行 Frida 动态插桩的真实调用流。
+
+#### （1）工程加载与训练重建（`_Init` / `_Train` $\to$ `MeShares_MatchingTrainHelper`）
+1. **`shape-based` 模式双模板预创建机制**（实测 `check_bent_leads.mvapp` 启动序列，`EXEC #113`, `totalOps=145`）：
+   - 为避免用户运行期开关 `Size_Tolerance` 触发耗时重训练，工具在训练阶段**同时创建缩放与非缩放两套形状模板句柄**：
+     - `create_scaled_shape_model(['auto'], [-3.141593], [6.283185], ['auto'], [0.833333], [1.2], ['auto'], ['auto'], ['use_polarity'], [10, 10, 5], [5])`
+     - `create_shape_model(['auto'], [-3.141593], [6.283185], ['auto'], ['auto'], ['use_polarity'], [10, 10, 5], [5])`
+   - **参数精确映射关系**：
+     - `AngleStart = -π`（`-3.141593`）、`AngleExtent = 2π`（`6.283185`）：训练期固定覆盖 `360°` 全角度，运行期再由 `Orientation_Tolerance` 动态收窄搜索扇区；
+     - `ScaleMin = 0.833333`（`1/1.2`）、`ScaleMax = 1.2`：直接对应 `Size_Tolerance` 最大允许范围 `[0, 20]`（`±20%`）；
+     - `Contrast = [10, 10, 5]`：严格映射 `[Model_Edge_Contrast_Train, Model_Edge_Contrast_Train, Minimum_Edge_Length_Train]`；
+     - `MinContrast = 5`：直接映射 `Search_Edge_Contrast_Train`；`Metric = 'use_polarity'` 映射 `Polarity_Metric_Train`；`NumLevels = 'auto'` 映射 `Highest_Pyramid_Level_Train`。
+   - 随后调用 `get_shape_model_params`、`get_shape_model_contours(..., 1)` 及 `affine_trans_contour_xld([1, 0, 576, 0, 1, 596])`，把模型原型轮廓平移至训练 ROI 参考中心 `(576, 596)`。
+2. **`correlation-based` 模式模板创建**（实测 `test_align_corr.mvapp` 启动序列，`EXEC #113`, `totalOps=124`）：
+   - 调用 `create_ncc_model(['auto'], [-3.141593], [6.283185], ['auto'], ['use_polarity'])`（同样预烘焙 `[-π, 2π]` 全圆）；
+   - 前后调用 `gen_contour_region_xld(['border'])` 获取训练 ROI 边框轮廓，用于运行期输出可视轮廓框。
+
+#### （2）运行期三分支单实例查找（`Determine_Alignment_With_Matching` $\to$ `MeShares_MatchingFindModel`）
+每帧执行时先运行 `hom_mat2d_identity`、ROI 区域 `area_center` 及 `access_channel([1])`（提取第 1 通道图像），再依据配置分三路检索唯一最高分目标（`NumMatches = 1`）：
+
+1. **`shape-based` + `Size_Tolerance = 0`（标准刚体形状匹配）**：
+   ```text
+   find_shape_model(ModelID, -0.349066, 0.698132, 0.5, 1, 0.5, ['least_squares_very_high', 'max_deformation 5'], 0, 0.8)
+   ```
+   - `AngleStart = -rad(Orientation_Tolerance)`（`-20° = -0.349066 rad`），`AngleExtent = 2*rad(Orientation_Tolerance)`（`40° = 0.698132 rad`）；
+   - `MinScore = 0.5`，`NumMatches = 1`，`MaxOverlap = 0.5`，`NumLevels = 0`，`Greediness = 0.8`；
+   - **`Deformation_Tolerance` 实证**：直接拼接为 `SubPixel = ['least_squares_very_high', 'max_deformation 5']`，利用 HALCON 最小二乘亚像素拟合时的局部形变位移上限实现柔顺匹配，而非 `find_local_deformable_model`。
+2. **`shape-based` + `Size_Tolerance = 10`（等比例缩放形状匹配）**：
+   ```text
+   find_scaled_shape_model(ModelID, -0.349066, 0.698132, 0.909091, 1.1, 0.5, 1, 0.005, ['least_squares_very_high', 'max_deformation 5'], 0, 0.8)
+   ```
+   - 自动切换为 `find_scaled_shape_model`：将 `Size_Tolerance = 10` 换算为缩放下界 `ScaleMin = 1 / (1 + 0.1) = 0.909091`、上界 `ScaleMax = 1 + 0.1 = 1.1`；实测该调用分支 `MaxOverlap` 传参为 `0.005`（在 `NumMatches = 1` 下不触发多实例重叠剔除），其余 `SubPixel` 与 `Greediness = 0.8` 保持一致。
+3. **`correlation-based`（NCC 灰度相关性匹配）**：
+   ```text
+   find_ncc_model(ModelID, -0.349066, 0.698132, 0.5, 1, 0.5, 'true', 0)
+   ```
+   - 使用同等角度搜索扇区 `[-0.349066, 0.698132]`、`MinScore = 0.5`、`NumMatches = 1`、`MaxOverlap = 0.5`、`SubPixel = 'true'`、`NumLevels = 0`。
+
+#### （3）对齐矩阵解算与可视化几何生成
+匹配成功返回 `(FoundRow, FoundCol, FoundAngle[, FoundScale])` 后，全部三条路径均执行统一后处理序列：
+1. **刚体对齐矩阵 `Alignment_Data`**：调用 `vector_angle_to_rigid([576], [596], [0], [FoundRow], [FoundCol], [FoundAngle])`，从训练参考中心 `(576, 596, 0)` 映射到当前匹配位姿，生成 2D 刚体仿射变换矩阵 `Alignment_Data` 输出。
+2. **模板轮廓投影 `Model_Edges`**：调用 `hom_mat2d_scale(Alignment_Data, [Scale], [Scale], [FoundRow], [FoundCol])` 再接 `affine_trans_contour_xld`。在 `Size_Tolerance = 0` 或 `correlation-based` 时传入固定 `[1], [1]`；在 `Size_Tolerance = 10` 时实测将匹配尺度（如 `[0.9996], [0.9996]`）围绕当前匹配中心叠加进轮廓矩阵，使渲染与输出的 `Model_Edges` 与实际目标尺度贴合（注意 **`Alignment_Data` 本身先于 `hom_mat2d_scale` 计算，故传给下游的 `Alignment_Data` 为纯刚体旋转+平移矩阵**）。
+3. **方向箭头 `Orientation_Arrow`**：调用 `gen_contour_polygon_xld` 基于匹配中心和方向角构造多边形箭头轮廓输出。
 
 #### 补充核心机制解析
 1. **`easyTouch` 三色候选评估机制**（`MeShares_MatchingEstimateROI`）：  
@@ -121,8 +173,8 @@
 | `Image`（图像） | `iconic (byte)` | 是 | 单值输入图。仅在 `Polarity_Metric_Train = ignore_color_polarity` 时处理多通道；其余极性模式仅使用**第 1 通道（红通道）**。 |
 | `Minimum_Score`（最低分值） | `real` `[0.1, 1.0]`，默认 `0.5` | 是 | 匹配得分阈值，越高搜索越快、抗遮挡余量越小。金字塔每一层的初筛得分均须足够高才会向下传。 |
 | `Orientation_Tolerance`（方向容差） | `real` `[0.0, 180.0]`°，默认 `20`° | 是 | 允许相对训练姿态旋转 `±Orientation_Tolerance`（`180°` 即 `360°` 全向覆盖）。**收窄该容差可直接加速搜索**（实测从 `180°` 降到 `5°` 耗时从 `43.44 ms` 降至 `29.54 ms`）。 |
-| `Deformation_Tolerance`（变形容差） | `integer` `[0, 5]` px，默认 `1` px | **否（`+`）** | 仅 `shape-based` 有效；允许轮廓相对模型发生局部微变形像素量，`0` 为零变形容忍。 |
-| `Size_Tolerance`（尺寸容差） | `integer` `[0, 20]` px，默认 `0` px | **否（`+`）** | 仅 `shape-based` 有效；允许目标尺寸发生微缩放（像素尺度容差），`0` 即严格固定比例。 |
+| `Deformation_Tolerance`（变形容差） | `integer` `[0, 5]` px，默认 `1` px | **否（`+`）** | 仅 `shape-based` 有效；实测映射为 `find_*shape_model` 的 `SubPixel` 选项 `max_deformation <N>`（`0` 为零变形容忍，未使用局部可变形模型）。 |
+| `Size_Tolerance`（尺寸容差） | `integer` `[0, 20]`（`%`），默认 `0` | **否（`+`）** | 仅 `shape-based` 有效；`>0` 时运行期切换为 `find_scaled_shape_model`，按百分比换算缩放区间 `[1/(1+s/100), 1+s/100]`（如 `10` 实测映射 `[0.909091, 1.1]`）。 |
 | `ROI`（搜索 ROI） | `ctrl` / `roi`（可多值、可连线） | **否（`+`）** | 限定运行期模板重心的搜索 ROI，支持从上游工具连线传入或手绘追加。 |
 | `Processing_Region`（处理区域） | `iconic` / `region`（可连线） | **否（`+`）** | 从上游工具传入区域以限定搜索区，与 `ROI` 共同决定搜索域。 |
 
@@ -184,7 +236,7 @@ sequenceDiagram
     actor User as 开发者 / 运行态触发
     participant Creator as merlic_creator.exe
     participant Tool as Determine_Alignment_With_Matching.mvtool
-    participant Shares as ToolShares.hdpl (MeShares_Matching*)
+    participant Shares as ToolShares.hdpl / halcon.dll
     participant Down as 下游节点 (Check_Presence / Align_Image 等)
 
     Note over User,Down: 阶段 A：加载与内存模型重构（无 _Load/_Save）
@@ -192,7 +244,7 @@ sequenceDiagram
     opt 打开已有 .mvapp
         Creator->>Tool: _Train_UpdateData(Training_Image_5.hobj, Training_ROI)
         Creator->>Tool: _Train(6 个训练参数)
-        Tool->>Shares: MeShares_MatchingTrainHelper(...) -> 重建模型句柄
+        Tool->>Shares: create_scaled_shape_model + create_shape_model / create_ncc_model
     end
 
     Note over User,Down: 阶段 B：训练模式 easyTouch 交互
@@ -206,9 +258,10 @@ sequenceDiagram
     Note over User,Down: 阶段 C：处理模式运行与清理
     loop 每帧运行
         Creator->>Tool: Determine_Alignment_With_Matching(Image, ROI, Processing_Region, 容差...)
-        Tool->>Shares: MeShares_MatchingFindModel(...)
-        Shares-->>Tool: Row, Column, AngleRad, Score, Model_Edges, Orientation_Arrow
-        Tool-->>Creator: Alignment_Data, Score, Tool_State, Processing_Time
+        Tool->>Shares: MeShares_MatchingFindModel -> find_shape_model / find_scaled_shape_model / find_ncc_model
+        Shares->>Shares: vector_angle_to_rigid + hom_mat2d_scale + affine_trans_contour_xld + gen_contour_polygon_xld
+        Shares-->>Tool: Alignment_Data, Score, Model_Edges, Orientation_Arrow
+        Tool-->>Creator: 返回结果与 Tool_State, Processing_Time
         Creator->>Down: 传递 Alignment_Data 与 Default_Trigger
     end
     Creator->>Tool: _Finalize(ToolHandle) -> MeShares_MatchingClearModel
@@ -263,7 +316,7 @@ sequenceDiagram
 | 原文档位置 | 原文问题 | 修正后事实 |
 | :--- | :--- | :--- |
 | 第 2.2 节第 55–94 行 | 将全部 6 个训练参数归入*“内部辅助过程专属参数（过程 `_Train` 内部 ic 参数）”* | **定位不准确**：这 6 项是直接可配置/连线的面板**训练参数**（`Matching_Method_Train` 默认可见，其余 5 项默认折叠在 `+` 下），且实际经 easyTouch 后 `Model_Edge_Contrast_Train` 可写入 `.5` 小数。 |
-| 第 2.1 节 & 第 3 节 | 未明确基本参数 vs `+` 隐藏项划分；遗漏 `correlation-based`（NCC）原理与 `Size_Tolerance`/`Deformation_Tolerance` 限制 | 已补全完整基本/`+` 分区表、`ToolTrainingData` 分区、NCC 与梯度形状匹配机理对比，并按**算法级推断**严密界定未知内部实现。 |
+| 第 2.1 节 & 第 3 节 | 未明确基本参数 vs `+` 隐藏项划分；遗漏 `correlation-based`（NCC）原理与 `Size_Tolerance`/`Deformation_Tolerance` 实现机制 | 已补全基本/`+` 分区、`ToolTrainingData` 分区与 Frida 运行时实证：`Size_Tolerance` 为百分比容差并触发 `find_scaled_shape_model`，`Deformation_Tolerance` 通过 `max_deformation` 参数实现（而非可变形模型），`Alignment_Data` 核心仍为 `vector_angle_to_rigid` 刚体矩阵。 |
 | 第 3 节 & 持久化 | 未说明本工具不含 `_Save`/`_Load`/`_UpdateParams` 的事实及模型重建机理 | 已由全部 11 个 `.mvapp` 实证补充：**本工具不写 `serialized_item_*` 文件**，仅凭 `Training_Image_5.hobj` + `Training_ROI` 触发 `_Train` 在内存重构模板。 |
 | 第 2.1 节第 39 行 & `.mvtool` | 单方面声称 RGB 只取红色通道 | 核验手册第 519 行可知：当 **`Polarity_Metric_Train = ignore_color_polarity` 时可利用全多通道彩色信息**；其余 3 种极性才只用单通道（第一通道）。 |
 | 第 6 节第 218–219 行 | 第 218 与 219 行完全复制重复了同一段文字；且第 5 节配图相对路径无法脱离原仓库访问 | 已去除重复段落、补充 11 个完整官方 `.mvapp` 数据表（含原漏掉的 `verify_chip_number.mvapp`）与全套实时截取的真实 Creator 图片。 |

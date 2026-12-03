@@ -15,10 +15,11 @@
    - **`.mvtool` 与 `.hdpl` 明文元数据**：提取了 `Determine_Alignment_With_Straight_Border.mvtool` 全部 12 个过程的 `<interface>` 与 `<docu>`，以及 `ToolShares.hdpl` 中边缘学习与测量共享过程签名。
    - **`.mvapp` 工程与序列化实证**：解析了全部 5 个官方示例 `.mvapp` 中的 `merlic_program.xml` 与 `serialized_item_0` / `serialized_item_1` 二进制 `HTUP` 数据，并进行了矩阵变换与点线残差验算。
    - **本地化与手册核验**：读取了 `tools_zh_CN.qm`、`tools_en_US.qm` 及工具开发文档（`info_procedure.html`、`using_rois.html`）。
+   - **Frida 运行态动态插桩实证（`merlic_creator.exe` + `recognize_color_of_cables.mvapp`）**：在实时执行 `HDevProcedureCall::Execute` 期间钩取 `halcon.dll!HLICallProcedure` 与 `HXLDFloatRegressionLineOutlier`，**直接观测并解码全部运行期 HALCON 算子链与实时参数**——证实采用 HALCON 2D 计量模型（`create_metrology_model` $\to$ `access_channel` $\to$ `add_metrology_object_line_measure` $\to$ `set_metrology_object_param` (`min_score`, `measure_select='first'`, `distance_threshold=2`) $\to$ `apply_metrology_model` $\to$ `get_metrology_object_result` $\to$ `gen_contour_polygon_xld`）及 `point_line_to_hom_mat2d('rigid', ...)` 刚体求解；同时直接证实运行期 `IPEdgesSubPix`、`IPEdgesSubPixFast` 与 `HXLDFitLine` 命中次数均为 **`0`**。
 2. **算法级推断**：
-   - 基于过程签名、`ToolShares.hdpl` 共享过程（`MeShares_EdgesLearnComplete`、`MeShares_DoMeasureFullWithCalib`、`MeShares_MeasureEdgeInit`、`MeShares_ReduceDomainForFirstChannel`）、参数语义与 5 个 `.mvapp` 的几何残差，推断运行期在固定 `Search_ROI` 内分 ROI 拟合亚像素直线段并联合求解最小二乘 2D 刚体变换。
+   - 基于 `MeShares_EdgesLearnComplete` 接口签名与结果特性，推断交互式 EasyTouch 选边阶段的候选边与推荐对比度/宽度反演依赖梯度边缘测算；依据 `HXLDFloatRegressionLineOutlier` 与 `distance_threshold = 2` 行为特征，推断 `apply_metrology_model` 内部采用 RANSAC 类最大内点集鲁棒回归拟合直线。
 3. **未观测 / 未知项**：
-   - `.mvtool` 与 `.hdpl` 的 `<xb>` 加密体和 `merlic_creator.exe` Wibu 保护区内部未作解密脱壳，因此具体的 HALCON 算子调用序列、拟线鲁棒权重（Huber/Tukey 等）、单边或平行边退化时的具体内部容错分支、以及 `Edge_Completeness` 的精确像素采样分母公式均属未知，不作源码级断言。
+   - 本次运行态插桩仅触发处理模式执行（`Determine_Alignment_With_Straight_Border` / `MeShares_DoMeasureFullWithCalib`），未在训练态触发 `MeShares_EdgesLearnComplete`（`_Train_MouseMoved` / `_Train_MouseClicked`）与 `_Train` 内部体；`.mvtool` 与 `.hdpl` 的 `<xb>` 加密体亦未脱壳，因此 EasyTouch 选边内部的具体算子与退化分支容错细节仍属未直接观测项。
 
 ---
 
@@ -109,35 +110,51 @@
 
 ### 2.4 直边检测原理与二维刚体变换矩阵计算方法
 
-> 说明：本节严格基于 `ToolShares.hdpl` 明文过程签名、5 个官方 `.mvapp` 几何残差反演以及 `merlic_creator.exe` 实测行为（`<xb>` 加密体未解密，底层算子调用细节以**算法级推断**标注）。
+> 说明：本节严格基于 `ToolShares.hdpl` 明文过程签名、5 个官方 `.mvapp` 几何残差反演、`merlic_creator.exe` 实机测试以及 **Frida 运行态对 `halcon.dll!HLICallProcedure` 与内部原生函数的实时跟踪解码**（除尚未在训练态动态触发的 EasyTouch 选边过程仍标注为推断外，运行期核心 HALCON 算子链与入参均为**直接观测事实**）。
 
-#### （1）直边检测与直线拟合原理
-- **观测依据**：`ToolShares.hdpl` 暴露了工具复用的核心边缘学习与测量过程：
-  - 训练预览/选边：`MeShares_EdgesLearnComplete(Image : EdgeSegment : ToolHandle, Row, Column, MaxROIExtension : Contrast, EdgeWidth, EdgePolarity, RowROI, ColumnROI, AngleROI, Length1ROI, Length2ROI, IsOkay)`
-  - 逐框边缘测量：`MeShares_DoMeasureFullWithCalib(Image : UsedEdges : ToolHandle, RowROI, ColumnROI, AngleROI, Length1ROI, Length2ROI, EdgeWidth, EdgePolarity, Contrast, MinScore, FirstLast, Calibration_Data, MinScoreSetMax : LengthOut, AngleOut, ScoreOut, LineUncalib, LineCalib, IsOkay)`
-- **工作机理**：
-  1. **逐个搜索框独立裁剪求解**：对每个训练保存的旋转矩形 `Search_ROI[i] = [row, col, phi, length1, length2]`，在其覆盖区域内提取单通道（或彩色第 1 通道）图像域。
-  2. **按参数与定向矩形箭头筛选亚像素轮廓**（*算法级推断*：底层由 HALCON 亚像素边缘检测 / 卡尺-轮廓聚合提取 `Used_Edges`）：
-     - **边缘宽度 `Edge_Width_Train`**：对应高斯导数边缘滤波平滑尺度，决定允许检测的模糊/渐变边缘宽度；
-     - **边缘对比度 `Edge_Contrast_Train`**：灰阶梯度/对比度下限；
-     - **边缘变换 `Edge_Transition_Train`**：**沿旋转矩形 ROI 的箭头指向 `phi`** 判断灰度跃迁极性（例如 `dark_to_light` 要求箭头从暗侧指向亮侧）；
-     - **最小边缘完整性 `Minimum_Edge_Completeness_Train`**（对应 `MinScore`，默认 `0.4`）：要求有效直线边缘沿着 ROI 长边方向连续无遮挡干扰的比例 $\ge 40\%$；
-     - **方向门限实测发现**：`merlic_creator.exe` 实测中，当工件旋转 `-5.89°`（`cable_11.png`）时 `Search_ROI` 可正常检出直边，但当将单框直边偏转约 `12.2°` 时该框未能通过检测并报 `[3; 找不到足够的边缘来对齐]`，证明单框直边搜索围绕 `Search_ROI` 预设方向存在**角度偏差容限**。
-  3. **拟合并截断生成 `Found_Segment`**：用筛选通过的亚像素点集 `Used_Edges` 拟合（*推断*：最小二乘/鲁棒拟线算子）生成无限直线参数，并截取在对应 `Search_ROI[i]` 边界区间内的端点，输出 `['line', r1, c1, r2, c2, ...]`。
+#### （1）直边检测与直线拟合原理（实证为 HALCON 2D Metrology 卡尺找线）
+- **观测依据**：
+  - `ToolShares.hdpl` 暴露了边缘学习与测量的共享接口：
+    - 训练预览/选边：`MeShares_EdgesLearnComplete(Image : EdgeSegment : ToolHandle, Row, Column, MaxROIExtension : Contrast, EdgeWidth, EdgePolarity, RowROI, ColumnROI, AngleROI, Length1ROI, Length2ROI, IsOkay)`
+    - 逐框边缘测量：`MeShares_DoMeasureFullWithCalib(Image : UsedEdges : ToolHandle, RowROI, ColumnROI, AngleROI, Length1ROI, Length2ROI, EdgeWidth, EdgePolarity, Contrast, MinScore, FirstLast, Calibration_Data, MinScoreSetMax : LengthOut, AngleOut, ScoreOut, LineUncalib, LineCalib, IsOkay)`
+  - Frida 运行态跟踪 `recognize_color_of_cables.mvapp`（含 2 个 `Search_ROI`）直接捕获 **`1300` 次 `HLICallProcedure` 中的完整算子骨架**：运行期**未使用** `edges_sub_pix` / `fit_line_contour_xld`（`IPEdgesSubPix`、`IPEdgesSubPixFast`、`HXLDFitLine` 均 `0` 次命中），而是由每个 `Search_ROI` 独立走 **HALCON 二维计量（Metrology）直线卡尺测边框架**：
+- **工作机理（按实机算子执行时序拆解）**：
+  1. **提取单通道与初始化计量句柄**：若输入多通道彩色图，先通过 `access_channel` 仅抽取第 1 通道；随后调用 `create_metrology_model` $\to$ `get_image_size` $\to$ `set_metrology_model_image_size` 建立当帧计量模型。
+  2. **构建直线卡尺阵列（`add_metrology_object_line_measure`）**：将每个固定 `Search_ROI[i]` 换算为待测直线起止端点 `(RowBegin, ColumnBegin, RowEnd, ColumnEnd)` 注册入计量模型，并直接映射面板参数（以下为 `recognize_color_of_cables.mvapp` 实机捕获的实时入参）：
+     - **垂直半搜距 `MeasureLength1`**：实测 `83.743902` / `83.341463 px`（由 `Search_ROI` 垂直法向半宽决定）；
+     - **切向投影半宽 `MeasureLength2`**：固定 **`2 px`**（每个 1D 卡尺沿直边切向的矩形投影半宽）；
+     - **高斯滤波尺度 `MeasureSigma`**：实测 **`3.743902`**（直接透传 `Edge_Width_Train` 数值）；
+     - **梯度幅度阈值 `MeasureThreshold`**：实测 **`138.730748`**（直接透传 `Edge_Contrast_Train` 数值）；
+     - **极性属性 `measure_transition`**：传 `'positive'`（对应 `Edge_Transition_Train = 'dark_to_light'`；对应方向沿卡尺箭头 `phi`）。
+  3. **注入卡尺筛选与拟线外点门限（`set_metrology_object_param` × 3）**：
+     - **`min_score` = `0.4`**：直接透传 `Minimum_Edge_Completeness_Train`（要求有效卡尺命中率 $\ge 40\%$）；
+     - **`measure_select` = `'first'`**：固定仅选取沿卡尺方向**首个**满足极性与对比度的亚像素边点（保证贴合最外侧目标边界）；
+     - **`distance_threshold` = `2`**：固定设点到直线距离阈值为 **`2.0 px`**，作为直线拟合法的离群点剔除门限。
+  4. **1D 卡尺测量与鲁棒直线回归拟合（`apply_metrology_model`）**：
+     - HALCON 自动沿参考线段均匀布设一排定向一维卡尺，逐卡尺计算高斯一阶导数极值确定亚像素边点；
+     - 在拟合直线阶段，实测 `apply_metrology_model` 内部每次精确调用 1 次 **`halcon.dll!HXLDFloatRegressionLineOutlier`**（*算法级推断*：按 `distance_threshold = 2` 执行 RANSAC / 迭代去外点最小二乘回归直线），将局部毛刺、断口及杂边剔除出局。
+  5. **读取结果与组装输出（`get_metrology_object_result` × 4）**：
+     - 依次查询 `('all', 'result_type', 'all_param')`（拟合直线起止端点）、`('all', 'result_type', 'score')`（实测边缘完整度得分）、`('all', 'used_edges', 'row')` 与 `('all', 'used_edges', 'column')`；
+     - 利用返回的 `Used_Edges` 行/列点集通过 `gen_contour_polygon_xld` 构建十字轮廓，并用 `distance_pp` / `angle_lx` 计算长度与有向角度；最终在 `Search_ROI` 区间端点处输出 `Found_Segment = ['line', r1, c1, r2, c2, ...]`。
+     - **方向门限说明**：`merlic_creator.exe` 实测中，当工件旋转 `-5.89°`（`cable_11.png`）时可正常检出，但当单框直边偏转约 `12.2°` 时报 `[3; 找不到足够的边缘来对齐]`，说明一维卡尺切向投影配合 `MeasureLength2 = 2` 及 Metrology 内建方向投影余弦要求对单框斜度存在天然方向约束。
 
 #### （2）从参考（训练）位姿到当前工件位姿的 2D 刚体变换矩阵计算
 - **核心数学难点：端点不具有严格点对应性**  
   实测 `recognize_color_of_cables.mvapp` 可直接证明：`Reference_Segment[0]` 的中点 `(1632.33, 1305.00)` 经输出矩阵 `Alignment_Data` 变换后落在 `(1604.18, 1251.27)`，而实测 `Found_Segment[0]` 的中点却是 `(1609.59, 1304.91)`——两者**沿边界切向相差约 `53.8 px`**！原因在于 `Search_ROI[0]` 运行期固定不动，`Found_Segment[0]` 是按 `col ≈ 1105..1505` 截断出来的，并非工件物理同一段端点。因此，**算法绝不能直接用线段端点做“点对点刚体配准”**。
-- **Line-to-Line（有向直线对）联合刚体解算**（*算法级推断，已被 5 个 `.mvapp` `< 0.65 px` 点线残差严密印证*）：
-  1. **方向唯一化（$180^\circ$ 消歧）**：由于每条搜索框自带箭头朝向 `phi` 及灰阶极性约束，每条 `Reference_Segment[i]` 与 `Found_Segment[i]` 均带有**唯一有向方向矢量** $\vec{d}_{\text{ref},i}, \vec{d}_{\text{cur},i}$（例如从 5 个 `.mvapp` 实测中可见，线段起点 $\to$ 终点方向始终满足 `dir = ROI_phi + 90°`）。
-  2. **旋转矩阵 $R(\theta)$ 求解**：对比各配对直边的有向切向/法向角度变化 $\Delta\theta_i = \text{angle}(\vec{d}_{\text{cur},i}) - \text{angle}(\vec{d}_{\text{ref},i})$，联合所有有效直边估计全局最优旋转角 $\theta$（2 条以上不冲突直边时取圆周均值/最小二乘旋转估计）：
-     $$R(\theta) = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}$$
-     （在行-列像素坐标表示下，写为 `Alignment_Data = [m00, m01, m02, m10, m11, m12]`，实测满足 $m_{00}=m_{11}=\cos\theta,\; m_{01}=-m_{10},\; m_{00}^2+m_{01}^2=1$）。
-  3. **平移向量 $\mathbf{t} = [m_{02}, m_{12}]^T$ 的法向线性最小二乘求解**：  
-     对第 $i$ 条线，旋转后的参考线上任意一点（如中点或端点 $\mathbf{p}_{\text{ref},i}$）经过平移 $\mathbf{t}$ 后必须落在当前检测到的无限直线 $\ell_{\text{cur},i}$（单位法向为 $\vec{n}_i$，线上点为 $\mathbf{q}_{\text{cur},i}$）上，即**垂直点到直线距离残差趋零**：
-     $$d_{\perp,i} = \vec{n}_i^T \Big( R(\theta)\mathbf{p}_{\text{ref},i} + \mathbf{t} - \mathbf{q}_{\text{cur},i} \Big) = 0 \implies \vec{n}_i^T \mathbf{t} = \vec{n}_i^T \big(\mathbf{q}_{\text{cur},i} - R(\theta)\mathbf{p}_{\text{ref},i}\big)$$
-     - 当只有 1 条直线时，矩阵 $\begin{bmatrix}\vec{n}_1^T\end{bmatrix}$ 秩为 1，切向平移不可观（即孔径歧义）；
-     - 当有 $N \ge 2$ 条非平行直线（如正交底边与右边：$\vec{n}_1 \approx [1, 0]^T, \vec{n}_2 \approx [0, 1]^T$）时，正规方程组满秩，通过最小化点到直线垂直距离平方和 $\min_{\theta,\mathbf{t}} \sum_i d_{\perp,i}^2$ 即可在亚像素精度（实测 `0.13–0.65 px`）内唯一解出刚体矩阵 `Alignment_Data`。
+- **实测底层算子：`point_line_to_hom_mat2d('rigid', ...)` 点-线约束联合解算**：
+  Frida 动态跟踪在直边工具执行末尾第 `1288` 步直接捕获 HALCON **`point_line_to_hom_mat2d`** 调用及完整实参，彻底揭示其数学机制：
+  1. **构建参考端点 $\leftrightarrow$ 当前直线的点线对应对**：对第 $i$ 条边，取经过 `0.5 px` 像素中心对齐校正后的参考线段 **2 个端点** $(p_{r,i,\text{start}}, p_{c,i,\text{start}})$ 与 $(p_{r,i,\text{end}}, p_{c,i,\text{end}})$，并将二者共同配对到对应的当前检测直边 $\ell_{\text{cur},i}$ 端点对 $(q_{r1,i}, q_{c1,i})\to(q_{r2,i}, q_{c2,i})$。以 `recognize_color_of_cables.mvapp`（2 条直边）实机捕获参数为例：
+     - `TransformationType`: `'rigid'`
+     - `Px = [1633.98197, 1631.677973, 1440.500102, 630.500605]`、`Py = [1105.496702, 1505.501251, 2049.50749, 2051.630795]`（2 条参考边的全部 4 个端点）
+     - `Qx1 = [1590.139414, 1590.139414, 1450.424455, 1450.424455]`、`Qy1 = [1105.256174, 1105.256174, 2015.891979, 2015.891979]`
+     - `Qx2 = [1630.032971, 1630.032971, 630.808428, 630.808428]`、`Qy2 = [1505.562158, 1505.562158, 2102.122018, 2102.122018]`
+  2. **方向唯一化（$180^\circ$ 消歧）**：由于每条搜索框自带箭头朝向 `phi` 及灰阶极性约束，`Found_Segment[i]` 的起止顺序始终保持一致朝向（`dir = ROI_phi + 90°`），确保 `point_line_to_hom_mat2d` 内有向点-线法向不发生 $180^\circ$ 反转。
+  3. **最小化点到直线垂直距离残差求解 $R(\theta)$ 与 $\mathbf{t}$**：  
+     HALCON `point_line_to_hom_mat2d` 对每对点-线构造垂直距离约束（等价于将刚体变换 $\mathbf{p}' = R(\theta)\mathbf{p}_{\text{ref},k} + \mathbf{t}$ 投影至当前直线法向 $\vec{n}_i$）：
+     $$d_{\perp,k} = \vec{n}_i^T \Big( R(\theta)\mathbf{p}_{\text{ref},k} + \mathbf{t} - \mathbf{q}_{\text{cur},i} \Big),\quad \min_{R(\theta)\in SO(2),\,\mathbf{t}\in\mathbb{R}^2} \sum_{k=1}^{2N} d_{\perp,k}^2$$
+     - 由于优化目标仅惩罚**垂直于直线的距离**而不要求端点沿切向重合，天然免疫固定 `Search_ROI` 边界截断导致的切向滑动误差；
+     - 当只有 1 条直线（$N=1$）或 $N=2$ 条平行线时，所有约束法向 $\vec{n}_i$ 线性相关，矩阵秩为 1，切向平移不可观（即孔径歧义）；
+     - 当有 $N \ge 2$ 条非平行直线（如正交底边与右边：$\vec{n}_1 \approx [1, 0]^T, \vec{n}_2 \approx [0, 1]^T$）时，法向正规方程满秩，可在亚像素精度（实测 `0.13–0.65 px`）内唯一解出刚体矩阵 `Alignment_Data = [m00, m01, m02, m10, m11, m12]`（满足 $m_{00}=m_{11}=\cos\theta,\; m_{01}=-m_{10},\; m_{00}^2+m_{01}^2=1$）。
 
 #### （3）训练与检测阶段算法是否统一？`ROI` 箭头方向 `phi` 何时算完？
 
@@ -309,9 +326,9 @@ flowchart TD
     LOAD -. "进入训练模式" .-> ET --> TRAIN
     LOAD -. "进入训练模式" .-> DRAW --> TRAIN
 
-    EXEC["主执行 Determine_Alignment_With_Straight_Border(Image)<br/>校验 byte 图像并提取第 1 通道(红通道)"]
-    SEARCH["在固定 Search_ROI 内按对比度/边宽/极性/完整度检测 Used_Edges<br/>独立拟合当前各直线段 Found_Segment"]
-    SOLVE["联合多组 Reference_Segment <-> Found_Segment<br/>求解 2D 刚体变换矩阵 Alignment_Data (参考系 -> 当前系)"]
+    EXEC["主执行 Determine_Alignment_With_Straight_Border(Image)<br/>校验 byte 图像并 access_channel 提取第 1 通道(红通道)"]
+    SEARCH["在固定 Search_ROI 内调用 create_metrology_model -> add_metrology_object_line_measure<br/>set_metrology_object_param (min_score, 'first', dist=2) -> apply_metrology_model"]
+    SOLVE["get_metrology_object_result 取 Found_Segment 与 Used_Edges<br/>point_line_to_hom_mat2d('rigid') 求解 2D 刚体矩阵 Alignment_Data"]
     OUT["输出 Alignment_Data, Found_Segment, Reference_Segment, Search_ROI, Used_Edges<br/>Tool_State=[0, Ok] -> Default_Trigger"]
     ERR["若边缘缺失/无法准确对齐/输入类型错误<br/>Tool_State 返回非零状态并标红节点"]
 
@@ -362,8 +379,9 @@ sequenceDiagram
     loop 每帧运行 (F5 / F6 / Trigger)
         User->>Creator: 触发执行，传入当前 Image
         Creator->>Tool: Determine_Alignment_With_Straight_Border(ToolHandle, Image)
-        Tool->>Core: 在固定 Search_ROI 内重检测直线段并联合解算刚体变换
-        Core-->>Tool: Used_Edges, Found_Segment, Alignment_Data
+        Tool->>Core: create_metrology_model + add_metrology_object_line_measure + apply_metrology_model (HXLDFloatRegressionLineOutlier)
+        Tool->>Core: point_line_to_hom_mat2d('rigid', Reference_Endpoints, Found_LineEndpoints)
+        Core-->>Tool: Used_Edges (gen_contour_polygon_xld), Found_Segment, Alignment_Data
         Tool-->>Creator: 返回输出端口与 Tool_State / Processing_Time
         Creator->>Down: 传递 Alignment_Data（下游 ROI 随动或整图对齐）与 Default_Trigger
     end
@@ -434,7 +452,7 @@ sequenceDiagram
 | 第 3 节第 97 行（及官方手册同源段落） | 称*“在图像中绘制 ROI 或将 ROI 参数连接至前一工具的结果……进行测量”* | **错误（手册复制粘贴遗留）**。本工具主执行过程**无 `ROI` 输入端口**，运行期无法连接上游 ROI；只能在训练模式下通过 easyTouch 或 `roi_rect2` 手绘搜索 ROI（存入 `ToolTrainingData`）。 |
 | 第 2.2 节第 53–70 行 | 将 4 个训练参数归类为*“内部辅助过程专属参数（过程 `_Train` 内部 ic 参数）”* | **定位不准确**。这 4 个参数正是 ToolBoard 右上方直接暴露给用户的**训练参数**（前 3 项默认可见，第 4 项 `Minimum_Edge_Completeness_Train` 在 `+` 下），可手动修改或连线。 |
 | 第 2.1 节第 42–48 行 | 未标注基本结果与隐藏结果；`Image` 说明有缺字病句；未提 `Edge_Contrast_Train` 实测写入浮点数 | 仅 `Alignment_Data` 与 `Tool_State` 默认可见，`Found_Segment`、`Reference_Segment`、`Search_ROI`、`Used_Edges`、`Processing_Time` 默认均隐藏在 `+` 中；easyTouch 自动标定的 `Edge_Contrast_Train` 实测为高精度 `real` 值。 |
-| 第 3 节第 101–104 行 | 将 `edges_sub_pix` / `fit_line_contour_xld` / `vector_angle_to_rigid` 写成直接观测事实，且正文中混入某单个工程的 `105` 采样值 | 应明确标注底层的 HALCON 算子链为**基于 `ToolShares.hdpl` 签名与残差特征的算法级推断**（`<xb>` 加密体未解密），且通用默认对比度是 `10`、默认极性是 `light_to_dark`。 |
+| 第 3 节第 101–104 行 | 将 `edges_sub_pix` / `fit_line_contour_xld` / `vector_angle_to_rigid` 写成底层算子实现，且正文中混入某单个工程的 `105` 采样值 | 经对运行中 `merlic_creator.exe` 进行 Frida 动态插桩实证：运行期**实际采用 HALCON 2D Metrology（`create_metrology_model` + `add_metrology_object_line_measure` + `set_metrology_object_param` + `apply_metrology_model` $\to$ `HXLDFloatRegressionLineOutlier`）找线**与 **`point_line_to_hom_mat2d('rigid', ...)`** 刚体解算，`edges_sub_pix` 与 `fit_line_contour_xld` 实测调用次数均为 `0`；且工具通用默认对比度为 `10`、默认极性为 `light_to_dark`。 |
 | 全文缺失 | 未说明 `Alignment_Data` 矩阵方向、固定 `Search_ROI` 约束、无标定输入与 `serialized_item_0/1` 对应关系 | 已补充数学验算：`Alignment_Data` 映射方向为 `参考坐标 -> 当前坐标`；搜索区运行期固定；无 `Calibration_Data` 支持（仅像素坐标）；`serialized_item_0` 存 `Search_ROI`，`serialized_item_1` 存 `Reference_Segment`。 |
 
 ### 7.2 实战调优与常见状态提示（摘自 `tools_zh_CN.qm`）
