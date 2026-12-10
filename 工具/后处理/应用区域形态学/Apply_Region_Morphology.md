@@ -259,26 +259,82 @@ sequenceDiagram
 
 #### （1）6 种 `Method` + `Mask_Shape` 结构元对照（基准输入 `5227 px`，`Mask_Size = 10`）
 
-| 实验方法 / 形状 | 实测输出面积 (`Evaluate_Regions`) | 实测耗时 & 状态 | 核心现象解析 | 实景截图 |
-| :--- | :---: | :---: | :--- | :--- |
-| **`dilation` (`circle`)** | **`9632.0`** (`1` 个联合区域) | `0.261 ms`<br>`[0; 确定]` | 两方块跨 `11 px` 缝隙融合成圆角长条，右侧 `5x5` 斑点显著放大。 | ![dilation 膨胀桥接并放大斑点](./images/exp_method_dilation.png) |
-| **`dilation` (`square`)** | 直角方形扩张 | `0.275 ms`<br>`[0; 确定]` | 四周呈现锐利 `90°` 直角轮廓（核为 $21 \times 21$ 方阵）。 | ![square 方形结构元膨胀呈现直角边界](./images/exp_shape_square_10.png) |
-| **`erosion` (`circle`)** | **`2048.0`** ($32^2 \times 2$) | `0.280 ms`<br>`[0; 确定]` | 双方块各内缩至 `32x32`（偶宽核直径 `20`），`5x5` 小斑点完全消失。 | ![erosion 腐蚀缩小方块并抹除小斑点](./images/exp_method_erosion.png) |
-| **`opening` (`circle`)** | **`5034.0`** (`5227 - 193`) | `0.292 ms`<br>`[0; 确定]` | `5x5` 斑点彻底清除，大方块主体保持尺度且四角平滑圆润（`Mask_Shape` 展开可见）。 | ![opening 开运算消除小斑点并平滑棱角](./images/exp_method_opening.png) |
-| **`closing` (`circle`，默认)** | **`5752.0`** (`5227 + 525`) | `0.276 ms`<br>`[0; 确定]` | 精确填满 `11 px` 间隙将两方块合二为一，同时原封保留 `5x5` 小斑点。 | ![closing 闭运算桥接 11px 窄缝](./images/exp_method_closing.png) |
-| **`top_hat` (`circle`)** | **`193.0`** ($168 + 25$) | `0.311 ms`<br>`[0; 确定]` | 提取出被开运算剃除的 `5x5` 小斑点（`25 px`）及两方块 `8` 个微圆角（共 `168 px`）。 | ![top_hat 顶帽精确抽取出小斑点与棱角](./images/exp_method_top_hat.png) |
-| **`bottom_hat` (`circle`)** | **`525.0`** | `0.332 ms`<br>`[0; 确定]` | 仅提取出两方块中间被闭运算填充的 `11 px` 竖直桥接条带。 | ![bottom_hat 底帽精确提取间隙桥接带](./images/exp_method_bottom_hat.png) |
+| 实验方法 / 形状 | 实测输出面积 (`Evaluate_Regions`) | 实测耗时 & 状态 | 核心现象解析 |
+| :--- | :---: | :---: | :--- |
+| **`dilation` (`circle`)** | **`9632.0`** (`1` 个联合区域) | `0.261 ms`<br>`[0; 确定]` | 两方块跨 `11 px` 缝隙融合成圆角长条，右侧 `5x5` 斑点显著放大。 |
+| **`dilation` (`square`)** | 直角方形扩张 | `0.275 ms`<br>`[0; 确定]` | 四周呈现锐利 `90°` 直角轮廓（核为 $21 \times 21$ 方阵）。 |
+| **`erosion` (`circle`)** | **`2048.0`** ($32^2 \times 2$) | `0.280 ms`<br>`[0; 确定]` | 双方块各内缩至 `32x32`（偶宽核直径 `20`），`5x5` 小斑点完全消失。 |
+| **`opening` (`circle`)** | **`5034.0`** (`5227 - 193`) | `0.292 ms`<br>`[0; 确定]` | `5x5` 斑点彻底清除，大方块主体保持尺度且四角平滑圆润（`Mask_Shape` 展开可见）。 |
+| **`closing` (`circle`，默认)** | **`5752.0`** (`5227 + 525`) | `0.276 ms`<br>`[0; 确定]` | 精确填满 `11 px` 间隙将两方块合二为一，同时原封保留 `5x5` 小斑点。 |
+| **`top_hat` (`circle`)** | **`193.0`** ($168 + 25$) | `0.311 ms`<br>`[0; 确定]` | 提取出被开运算剃除的 `5x5` 小斑点（`25 px`）及两方块 `8` 个微圆角（共 `168 px`）。 |
+| **`bottom_hat` (`circle`)** | **`525.0`** | `0.332 ms`<br>`[0; 确定]` | 仅提取出两方块中间被闭运算填充的 `11 px` 竖直桥接条带。 |
+
+##### 实景截图对照（结构元与运算方法）
+
+**1. `dilation` (`circle`)**：两方块跨 `11 px` 缝隙融合成圆角长条，右侧 `5x5` 斑点显著放大。
+
+![dilation 膨胀桥接并放大斑点](./images/exp_method_dilation.png)
+
+**2. `dilation` (`square`)**：四周呈现锐利 `90°` 直角轮廓（核为 $21 \times 21$ 方阵）。
+
+![square 方形结构元膨胀呈现直角边界](./images/exp_shape_square_10.png)
+
+**3. `erosion` (`circle`)**：双方块各内缩至 `32x32`，`5x5` 小斑点完全消失。
+
+![erosion 腐蚀缩小方块并抹除小斑点](./images/exp_method_erosion.png)
+
+**4. `opening` (`circle`)**：`5x5` 斑点彻底清除，大方块四角平滑圆润。
+
+![opening 开运算消除小斑点并平滑棱角](./images/exp_method_opening.png)
+
+**5. `closing` (`circle`，默认)**：精确填满 `11 px` 间隙将两方块合二为一，保留 `5x5` 小斑点。
+
+![closing 闭运算桥接 11px 窄缝](./images/exp_method_closing.png)
+
+**6. `top_hat` (`circle`)**：提取出被开运算剃除的 `5x5` 小斑点及两方块 `8` 个微圆角。
+
+![top_hat 顶帽精确抽取出小斑点与棱角](./images/exp_method_top_hat.png)
+
+**7. `bottom_hat` (`circle`)**：仅提取出两方块中间被闭运算填充的 `11 px` 竖直桥接条带。
+
+![bottom_hat 底帽精确提取间隙桥接带](./images/exp_method_bottom_hat.png)
 
 #### （2）多对象元组隔离对照（Exp 3）与边界/异常处理矩阵（Exp 4）
 
-| # | 实验场景 | 输入配置 | 实测面积 / 个数 / 状态 | 实证结论 | 实景截图 |
-| :-: | :--- | :--- | :---: | :--- | :--- |
-| **1** | **联合单区域闭运算** | `united_region` 双方块（11-px 缝）+ `closing(10)` | **`5727.0`** (`1` 个区域)<br>`[0; 确定]` | 同一 `HRegion` 内的离散分量在闭运算下跨缝融合。 | ![united_region 闭运算跨缝融合为单个区域](./images/exp_multi_united_closing.png) |
-| **2** | **独立元组区域闭运算** | `individual_regions` 2 对象元组 + `closing(10)` | **`[2601.0; 2601.0]`** (`2` 个)<br>`[0; 确定]` | 跨数组元素**互不合并**，直接印证 `count_defect_clusters` 必须先 `union`。 | ![individual_regions 闭运算保持两个独立对象不融合](./images/exp_multi_individual_closing.png) |
-| **3** | **独立元组区域底帽** | `individual_regions` 2 对象元组 + `bottom_hat(10)` | **`[0.0; 0.0]`** (`2` 个空)<br>`[0; 确定]` | 因各自独立闭运算无新增桥接像素，底帽结果为空。 | ![individual_regions 底帽返回全空](./images/exp_multi_individual_bottom_hat.png) |
-| **4** | **断开 `Image` 背景输入** | `Image` 未连线 + 复合区域 `closing(10)` | 正常桥接渲染<br>`0.286 ms`, `[0; 确定]` | `Image` 纯为可选底图；不连接时黑底正常叠加输出区域。 | ![未连接图像时黑底正常执行与显示区域](./images/exp_boundary_no_image.png) |
-| **5** | **超限 `Mask_Size = 150`** | `square` (`150` > `<docu>` `100`), `dilation` | **`155638.0`** (`0.275 ms`)<br>**`[0; 确定]`** | 仅 UI 滑块限 `100`，运行时内核按 $301\times 301$ 全额执行且 RLE 仅耗 0.27 ms。 | ![Mask_Size 150 超越 UI 上限仍按 301x301 全额高速执行](./images/exp_boundary_over_max_150.png) |
-| **6** | **负值越界 `Mask_Size = -5`** | `circle` (`-5` < `0`), `dilation` | 空输出, **`[100; HDevEngine 异常: ...]`** | 工具无负值保护拦截，透传负数至 HALCON 算子直接报错阻断。 | ![负数 Mask_Size 透传 HALCON 抛出 100 异常](./images/exp_boundary_neg5_error.png) |
+| # | 实验场景 | 输入配置 | 实测面积 / 个数 / 状态 | 实证结论 |
+| :-: | :--- | :--- | :---: | :--- |
+| **1** | **联合单区域闭运算** | `united_region` 双方块（11-px 缝）+ `closing(10)` | **`5727.0`** (`1` 个区域)<br>`[0; 确定]` | 同一 `HRegion` 内的离散分量在闭运算下跨缝融合。 |
+| **2** | **独立元组区域闭运算** | `individual_regions` 2 对象元组 + `closing(10)` | **`[2601.0; 2601.0]`** (`2` 个)<br>`[0; 确定]` | 跨数组元素**互不合并**，直接印证 `count_defect_clusters` 必须先 `union`。 |
+| **3** | **独立元组区域底帽** | `individual_regions` 2 对象元组 + `bottom_hat(10)` | **`[0.0; 0.0]`** (`2` 个空)<br>`[0; 确定]` | 因各自独立闭运算无新增桥接像素，底帽结果为空。 |
+| **4** | **断开 `Image` 背景输入** | `Image` 未连线 + 复合区域 `closing(10)` | 正常桥接渲染<br>`0.286 ms`, `[0; 确定]` | `Image` 纯为可选底图；不连接时黑底正常叠加输出区域。 |
+| **5** | **超限 `Mask_Size = 150`** | `square` (`150` > `<docu>` `100`), `dilation` | **`155638.0`** (`0.275 ms`)<br>**`[0; 确定]`** | 仅 UI 滑块限 `100`，运行时内核按 $301\times 301$ 全额执行且 RLE 仅耗 0.27 ms。 |
+| **6** | **负值越界 `Mask_Size = -5`** | `circle` (`-5` < `0`), `dilation` | 空输出, **`[100; HDevEngine 异常: ...]`** | 工具无负值保护拦截，透传负数至 HALCON 算子直接报错阻断。 |
+
+##### 实景截图对照（多对象与边界异常）
+
+**#1 联合单区域闭运算**：同一 `HRegion` 内的离散分量在闭运算下跨缝融合为单个区域。
+
+![united_region 闭运算跨缝融合为单个区域](./images/exp_multi_united_closing.png)
+
+**#2 独立元组区域闭运算**：跨数组元素互不合并，保持两个独立对象。
+
+![individual_regions 闭运算保持两个独立对象不融合](./images/exp_multi_individual_closing.png)
+
+**#3 独立元组区域底帽**：各自独立闭运算无新增桥接像素，底帽返回全空。
+
+![individual_regions 底帽返回全空](./images/exp_multi_individual_bottom_hat.png)
+
+**#4 断开 `Image` 背景输入**：未连接图像时黑底正常执行与显示区域。
+
+![未连接图像时黑底正常执行与显示区域](./images/exp_boundary_no_image.png)
+
+**#5 超限 `Mask_Size = 150`**：超越 UI 上限仍按 $301\times 301$ 全额高速执行。
+
+![Mask_Size 150 超越 UI 上限仍按 301x301 全额高速执行](./images/exp_boundary_over_max_150.png)
+
+**#6 负值越界 `Mask_Size = -5`**：负数参数透传 HALCON 抛出错误码 `100` 异常。
+
+![负数 Mask_Size 透传 HALCON 抛出 100 异常](./images/exp_boundary_neg5_error.png)
 
 ---
 

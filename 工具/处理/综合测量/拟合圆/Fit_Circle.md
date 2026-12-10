@@ -246,24 +246,72 @@ sequenceDiagram
 
 > 基准真圆（无离群点渲染测量）：`Row = 498.59 px, Col = 602.44 px, R = 412.50 px`（实际输出 `498.74, 602.70, 413.56`）。
 
-| `Fitting_Method` | 实测 `Score` & 耗时 | 实测渲染拟合圆 `(Row, Col, R)` 与基准偏差 | 抗差行为与实景截图 |
+| `Fitting_Method` | 实测 `Score` & 耗时 | 实测渲染拟合圆 `(Row, Col, R)` 与基准偏差 | 抗差行为 |
 | :--- | :---: | :--- | :--- |
-| **`geometric`**（默认） | `0.04`<br>(`1.71 ms`) | `Row=513.80, Col=600.65, R=405.13`<br>（**`ΔRow=+15.21 px, ΔR=-7.37 px`**） | 拟合圆被明显拽向离群点且半径收缩，下缘明显偏离真孔圆心。![geometric 在离群点下发生偏移](./images/exp_method_geometric.png) |
-| **`geometric_huber`** | `0.03`<br>(`1.70 ms`) | `Row=498.78, Col=602.40, R=412.46`<br>（`ΔRow=+0.19 px, ΔR=-0.04 px`） | 通过 Huber 线性降权大幅削弱 `+120 px` 离群影响，拟合圆稳贴 15 个真孔。![geometric_huber 抗离群效果](./images/exp_method_geometric_huber.png) |
-| **`geometric_tukey`** | `0.03`<br>(`3.17 ms`) | `Row=498.69, Col=602.41, R=412.46`<br>（`ΔRow=+0.10 px, ΔR=-0.04 px`） | 剔除离群点后迭代收敛到真圆（全集 `Score` 仍反映含离群点整体得分 `0.03`）。![geometric_tukey 剔除离群点](./images/exp_method_geometric_tukey.png) |
-| **`algebraic`** | `0.04`<br>(`1.65 ms`) | `Row=508.35, Col=600.78, R=405.90`<br>（**`ΔRow=+9.76 px, ΔR=-6.60 px`**） | 代数最小二乘同样受单离群点明显拉偏，半径收缩、下缘偏离孔心。![algebraic 在离群点下偏移](./images/exp_method_algebraic.png) |
-| **`algebraic_huber`** | `0.03`<br>(`1.65 ms`) | `Row=498.78, Col=602.40, R=412.46`<br>（`ΔRow=+0.19 px, ΔR=-0.04 px`） | 代数拟合叠加 Huber 降权后同样稳健贴合 15 个真孔，耗时低于几何法。![algebraic_huber 抗离群效果](./images/exp_method_algebraic_huber.png) |
-| **`algebraic_tukey`** | `0.03`<br>(`1.78 ms`) | `Row=498.65, Col=602.35, R=412.49`<br>（`ΔRow=+0.06 px, ΔR=-0.01 px`） | 在保持近像素级最高鲁棒精度的同时耗时接近代数无权法（`1.78 ms` vs `3.17 ms`）。![algebraic_tukey 剔除离群点](./images/exp_method_algebraic_tukey.png) |
+| **`geometric`**（默认） | `0.04`<br>(`1.71 ms`) | `Row=513.80, Col=600.65, R=405.13`<br>（**`ΔRow=+15.21 px, ΔR=-7.37 px`**） | 拟合圆被明显拽向离群点且半径收缩，下缘明显偏离真孔圆心。 |
+| **`geometric_huber`** | `0.03`<br>(`1.70 ms`) | `Row=498.78, Col=602.40, R=412.46`<br>（`ΔRow=+0.19 px, ΔR=-0.04 px`） | 通过 Huber 线性降权大幅削弱 `+120 px` 离群影响，拟合圆稳贴 15 个真孔。 |
+| **`geometric_tukey`** | `0.03`<br>(`3.17 ms`) | `Row=498.69, Col=602.41, R=412.46`<br>（`ΔRow=+0.10 px, ΔR=-0.04 px`） | 剔除离群点后迭代收敛到真圆（全集 `Score` 仍反映含离群点整体得分 `0.03`）。 |
+| **`algebraic`** | `0.04`<br>(`1.65 ms`) | `Row=508.35, Col=600.78, R=405.90`<br>（**`ΔRow=+9.76 px, ΔR=-6.60 px`**） | 代数最小二乘同样受单离群点明显拉偏，半径收缩、下缘偏离孔心。 |
+| **`algebraic_huber`** | `0.03`<br>(`1.65 ms`) | `Row=498.78, Col=602.40, R=412.46`<br>（`ΔRow=+0.19 px, ΔR=-0.04 px`） | 代数拟合叠加 Huber 降权后同样稳健贴合 15 个真孔，耗时低于几何法。 |
+| **`algebraic_tukey`** | `0.03`<br>(`1.78 ms`) | `Row=498.65, Col=602.35, R=412.49`<br>（`ΔRow=+0.06 px, ΔR=-0.01 px`） | 在保持近像素级最高鲁棒精度的同时耗时接近代数无权法（`1.78 ms` vs `3.17 ms`）。 |
+
+##### 实景截图对照（`Fitting_Method` 抗离群点）
+
+**1. `geometric`（默认）**：拟合圆被离群点明显拉偏且半径收缩。
+
+![geometric 在离群点下发生偏移](./images/exp_method_geometric.png)
+
+**2. `geometric_huber`**：Huber 线性降权大幅削弱离群点影响，稳贴 15 个真孔。
+
+![geometric_huber 抗离群效果](./images/exp_method_geometric_huber.png)
+
+**3. `geometric_tukey`**：完全剔除离群点后收敛到真圆。
+
+![geometric_tukey 剔除离群点](./images/exp_method_geometric_tukey.png)
+
+**4. `algebraic`**：代数最小二乘受单离群点明显拉偏。
+
+![algebraic 在离群点下偏移](./images/exp_method_algebraic.png)
+
+**5. `algebraic_huber`**：代数拟合叠加 Huber 降权，稳健贴合真孔且耗时更低。
+
+![algebraic_huber 抗离群效果](./images/exp_method_algebraic_huber.png)
+
+**6. `algebraic_tukey`**：接近无权代数法的低耗时下获得最高鲁棒精度。
+
+![algebraic_tukey 剔除离群点](./images/exp_method_algebraic_tukey.png)
 
 #### （2）边界与标定一致性对照实验
 
-| 实验场景 | 构造方式 | 实测 `Tool_State` & `Score` | 实测现象与结论 | 实景截图 |
-| :--- | :--- | :---: | :--- | :--- |
-| **1. `< 3` 点边界（2 点）** | `Points` 仅传入 2 个 `point` ROI | **`[100; 用于圆拟合的点过少]`**<br>`Score = 0.0` (`0.26 ms`) | 节点标红 `×`，画布仅显示 2 个十字点，不输出拟合圆与起止半径段。 | ![仅 2 点时报错 100 用于圆拟合的点过少](./images/exp_points_two.png) |
-| **2. 3 点共线退化** | 传入 `(300, 400), (300, 600), (300, 800)` 共线三点 | **`[100; HDevEngine 异常: ...]`**<br>`Score = 0.0` (`1.41 ms`) | 三点共线导致半径无穷大、拟合奇异失败，`.mvtool` 未转译为友好中文而是直接透传底层 `HDevEngine` 异常至错误码 `100`。 | ![三点共线时触发 HDevEngine 异常 100](./images/exp_points_collinear.png) |
-| **3. 异构 ROI 中心拟合** | `Points` 同时传入 1 `point` + 1 `rectangle` + 1 `line`（段）+ 1 `circle`（中心同在 `(500,600,R=200)`） | **`[0; 确定]`**<br>`Score = 1.0` (`0.84 ms`) | 自动提取 4 种几何 ROI 的中心（线段取中点），完美拟合出同心圆（`Score=1.0`），首末半径段精确指向第 1 点与第 4 圆中心。 | ![混合四种非点及点 ROI 按中心完美拟合圆](./images/exp_points_mixed_roi_centers.png) |
-| **4. 全标定图元 输入** | 4 个均携带世界坐标 `(20,0)/(0,20)/(-20,0)/(0,-20)` 的圆形 ROI | **`[0; 确定]`**<br>`Score = 1.0` (`0.78 ms`) | 全标定样点正常在标定平面拟合，并将标定信息保留传递至输出几何体。 | ![全部输入 ROI 已标定时正常拟合](./images/exp_calib_all_calibrated.png) |
-| **5. 混合标定/未标定图元** | 第 1 个圆带世界坐标，第 2–4 个圆为 `no_calib` | **`[0; 确定]`**<br>`Score = 1.0` (`0.84 ms`) | **不报错**，严格按官方手册规则静默放弃标定数据，退化为像素域拟合与输出。 | ![混合标定与未标定 ROI 静默退化且不报错](./images/exp_calib_inconsistent.png) |
+| 实验场景 | 构造方式 | 实测 `Tool_State` & `Score` | 实测现象与结论 |
+| :--- | :--- | :---: | :--- |
+| **1. `< 3` 点边界（2 点）** | `Points` 仅传入 2 个 `point` ROI | **`[100; 用于圆拟合的点过少]`**<br>`Score = 0.0` (`0.26 ms`) | 节点标红 `×`，画布仅显示 2 个十字点，不输出拟合圆与起止半径段。 |
+| **2. 3 点共线退化** | 传入 `(300, 400), (300, 600), (300, 800)` 共线三点 | **`[100; HDevEngine 异常: ...]`**<br>`Score = 0.0` (`1.41 ms`) | 三点共线导致半径无穷大、拟合奇异失败，`.mvtool` 未转译为友好中文而是直接透传底层 `HDevEngine` 异常至错误码 `100`。 |
+| **3. 异构 ROI 中心拟合** | `Points` 同时传入 1 `point` + 1 `rectangle` + 1 `line`（段）+ 1 `circle`（中心同在 `(500,600,R=200)`） | **`[0; 确定]`**<br>`Score = 1.0` (`0.84 ms`) | 自动提取 4 种几何 ROI 的中心（线段取中点），完美拟合出同心圆（`Score=1.0`），首末半径段精确指向第 1 点与第 4 圆中心。 |
+| **4. 全标定图元 输入** | 4 个均携带世界坐标 `(20,0)/(0,20)/(-20,0)/(0,-20)` 的圆形 ROI | **`[0; 确定]`**<br>`Score = 1.0` (`0.78 ms`) | 全标定样点正常在标定平面拟合，并将标定信息保留传递至输出几何体。 |
+| **5. 混合标定/未标定图元** | 第 1 个圆带世界坐标，第 2–4 个圆为 `no_calib` | **`[0; 确定]`**<br>`Score = 1.0` (`0.84 ms`) | **不报错**，严格按官方手册规则静默放弃标定数据，退化为像素域拟合与输出。 |
+
+##### 实景截图对照（边界与标定一致性）
+
+**1. `< 3` 点边界（2 点）**：仅 2 点时报错 `100`（用于圆拟合的点过少）。
+
+![仅 2 点时报错 100 用于圆拟合的点过少](./images/exp_points_two.png)
+
+**2. 3 点共线退化**：三点共线导致奇异失败，透传 `HDevEngine` 异常 `100`。
+
+![三点共线时触发 HDevEngine 异常 100](./images/exp_points_collinear.png)
+
+**3. 异构 ROI 中心拟合**：混合四种非点及点 ROI 按中心完美拟合圆。
+
+![混合四种非点及点 ROI 按中心完美拟合圆](./images/exp_points_mixed_roi_centers.png)
+
+**4. 全标定图元输入**：全部输入 ROI 已标定时正常在标定平面拟合。
+
+![全部输入 ROI 已标定时正常拟合](./images/exp_calib_all_calibrated.png)
+
+**5. 混合标定/未标定图元**：静默退化回像素域拟合且不触发报错。
+
+![混合标定与未标定 ROI 静默退化且不报错](./images/exp_calib_inconsistent.png)
 
 ---
 

@@ -350,16 +350,54 @@ sequenceDiagram
 
 ### 7.1 `merlic_creator.exe` 实机边界与错误对照实验矩阵
 
-| # | 实验场景 | 构造方式 | 实测 `Tool_State` | 实测输出与下游表现 | 实景截图 |
-| :-: | :--- | :--- | :--- | :--- | :--- |
-| **1** | **断开标定数据（像素退化）** | 基于 `measure_distance_segment_circle_calibrated`，断开 `[115]` 的 `Calibration_Data` | `[0; 确定]`<br>(`1.34 ms`) | `[115]` 仍正常测出，但 `Radius=11.268165`、`X=213.94764`、`Y=201.25765` 退化为纯像素 `px`；下游已标定 `Measure_Circle_To_Segment` 报红 `×`。 | ![断开 Calibration_Data 后退化为像素输出并引起下游混标定报错](./images/exp_uncalibrated.png) |
-| **2** | **极性设置反转（`ignore`）** | 基于 `adapt_brightness`，将 `Edge_Transition` 从 `dark_to_light` 改为 `light_to_dark` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`3.90 ms`) | 节点报红 `×`，`Circle` / `Used_Edges` / 5 项标量结果均返回空。 | ![极性设为亮到暗与内孔不匹配报错 3](./images/exp_polarity_mismatch.png) |
-| **3** | **通用极性 `any`** | 基于 `adapt_brightness`，将 `Edge_Transition` 改为 `任意`（`any`） | `[0; 确定]`<br>(`5.14 ms`) | 准确测出同一内孔圆（`54.031419, 610.47177, 529.9551, 0.74, 0.77`），说明 `any` 可兼容单向圆并保留等价测量精度。 | ![极性改为任意时仍稳定测出同一圆](./images/exp_polarity_any.png) |
-| **4** | **失效占位 `-1` vs `*`** | 将 `adapt_brightness` 的 `Edge_Contrast` 设至 `255`，分别令 `Failed_Measurement = -1` 与 `*` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`1.01 / 1.44 ms`) | **`-1`**：5 项标量输出全为 **`-1.0`**，下游 `Diameter` 计算 `-2.0` 不崩塌；<br>**`*`**：5 项标量全为 **`*`**，下游 **`Diameter` 评估表达式直接报红 `×`**。 | ![Failed_Measurement 设为 -1 时下游表达式不报错](./images/exp_failed_minus1.png) ![Failed_Measurement 设为 * 时下游表达式因字符串标红](./images/exp_failed_star.png) |
-| **5** | **完整性拒收 + 自定义文本** | `adapt_brightness` 实测 `Edge_Completeness=0.74`，令 `Minimum_Edge_Completeness=0.95`、`Failed_Measurement='NO_CIRCLE'` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`4.19 ms`) | 因 `0.74 < 0.95` 被拒收，5 项标量全部准确返回自定义字符串 **`NO_CIRCLE`**（证明支持任意文本而非仅限下拉预设 3 项）。 | ![高最小边缘完整性拒收并返回自定义失败文本 NO_CIRCLE](./images/exp_completeness_reject.png) |
-| **6** | **16 圆中首圆失效（部分失败对齐）** | 基于 `determine_circle_quality`，将 Hole 0 移至 `(50, 50)` 空白区并设 `Failed_Measurement = -1` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`17.01 ms`) | **`Radius=[-1.0; 14.2809...]`、`X=[-1.0; 808.089...]`、`Y=[-1.0; 140.110...]`、`Edge_Completeness=[-1.0; 1.0; ...]`、`Shape_Quality=[-1.0; 0.86; ...]`** —— 仅索引 0 填充 `-1.0`，其余 15 个圆正常测出并按槽位对齐！ | ![多圆测量时首圆失效按槽填充 -1.0 且其余 15 圆正常输出](./images/exp_multi_partial_fail.png) |
-| **7** | **纯矩形 `ROI`（非法类型）** | 将 `adapt_brightness` 的 `ROI` 替换为 1 个旋转矩形 `rectangle` ROI | **`[100; 给定 ROI 的类型不受支持。该工具仅支持“圆形”类型的 ROI。]`**<br>(`0.39 ms`) | 直接阻断执行并报错误码 **`100`**，所有输出为空。 | ![传入不支持的矩形 ROI 时报错 100](./images/exp_unsupported_roi.png) |
-| **8** | **混合 `[矩形, 圆形]` `ROI`** | 在 `ROI` 中同时放入第 1 条 `rectangle` 与第 2 条合法 `circle` | **`[1; 给定 ROI 的类型（ROI 编号：1）不受支持。该工具仅支持“圆形”类型的 ROI。]`**<br>(`1.99 ms`) | 节点挂黄色警告 `⚠`（状态码 `1`），自动忽略第 1 条矩形并**继续测出第 2 条圆形的完整结果（`54.031419`）**。 | ![混合矩形与圆形 ROI 时发出警告 1 并继续测出有效圆](./images/exp_mixed_roi.png) |
+| # | 实验场景 | 构造方式 | 实测 `Tool_State` | 实测输出与下游表现 |
+| :-: | :--- | :--- | :--- | :--- |
+| **1** | **断开标定数据（像素退化）** | 基于 `measure_distance_segment_circle_calibrated`，断开 `[115]` 的 `Calibration_Data` | `[0; 确定]`<br>(`1.34 ms`) | `[115]` 仍正常测出，但 `Radius=11.268165`、`X=213.94764`、`Y=201.25765` 退化为纯像素 `px`；下游已标定 `Measure_Circle_To_Segment` 报红 `×`。 |
+| **2** | **极性设置反转（`ignore`）** | 基于 `adapt_brightness`，将 `Edge_Transition` 从 `dark_to_light` 改为 `light_to_dark` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`3.90 ms`) | 节点报红 `×`，`Circle` / `Used_Edges` / 5 项标量结果均返回空。 |
+| **3** | **通用极性 `any`** | 基于 `adapt_brightness`，将 `Edge_Transition` 改为 `任意`（`any`） | `[0; 确定]`<br>(`5.14 ms`) | 准确测出同一内孔圆（`54.031419, 610.47177, 529.9551, 0.74, 0.77`），说明 `any` 可兼容单向圆并保留等价测量精度。 |
+| **4** | **失效占位 `-1` vs `*`** | 将 `adapt_brightness` 的 `Edge_Contrast` 设至 `255`，分别令 `Failed_Measurement = -1` 与 `*` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`1.01 / 1.44 ms`) | **`-1`**：5 项标量输出全为 **`-1.0`**，下游 `Diameter` 计算 `-2.0` 不崩塌；<br>**`*`**：5 项标量全为 **`*`**，下游 **`Diameter` 评估表达式直接报红 `×`**。 |
+| **5** | **完整性拒收 + 自定义文本** | `adapt_brightness` 实测 `Edge_Completeness=0.74`，令 `Minimum_Edge_Completeness=0.95`、`Failed_Measurement='NO_CIRCLE'` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`4.19 ms`) | 因 `0.74 < 0.95` 被拒收，5 项标量全部准确返回自定义字符串 **`NO_CIRCLE`**（证明支持任意文本而非仅限下拉预设 3 项）。 |
+| **6** | **16 圆中首圆失效（部分失败对齐）** | 基于 `determine_circle_quality`，将 Hole 0 移至 `(50, 50)` 空白区并设 `Failed_Measurement = -1` | **`[3; 无法为编号为 1 的 ROI 找到合适的圆]`**<br>(`17.01 ms`) | **`Radius=[-1.0; 14.2809...]`、`X=[-1.0; 808.089...]`、`Y=[-1.0; 140.110...]`、`Edge_Completeness=[-1.0; 1.0; ...]`、`Shape_Quality=[-1.0; 0.86; ...]`** —— 仅索引 0 填充 `-1.0`，其余 15 个圆正常测出并按槽位对齐！ |
+| **7** | **纯矩形 `ROI`（非法类型）** | 将 `adapt_brightness` 的 `ROI` 替换为 1 个旋转矩形 `rectangle` ROI | **`[100; 给定 ROI 的类型不受支持。该工具仅支持“圆形”类型的 ROI。]`**<br>(`0.39 ms`) | 直接阻断执行并报错误码 **`100`**，所有输出为空。 |
+| **8** | **混合 `[矩形, 圆形]` `ROI`** | 在 `ROI` 中同时放入第 1 条 `rectangle` 与第 2 条合法 `circle` | **`[1; 给定 ROI 的类型（ROI 编号：1）不受支持。该工具仅支持“圆形”类型的 ROI。]`**<br>(`1.99 ms`) | 节点挂黄色警告 `⚠`（状态码 `1`），自动忽略第 1 条矩形并**继续测出第 2 条圆形的完整结果（`54.031419`）**。 |
+
+#### 7.1.1 实景截图对照
+
+**#1 断开标定数据（像素退化）**：断开 `Calibration_Data` 后退化为像素输出，并引起下游混标定报错。
+
+![断开 Calibration_Data 后退化为像素输出并引起下游混标定报错](./images/exp_uncalibrated.png)
+
+**#2 极性设置反转（`ignore`）**：极性设为亮到暗与内孔不匹配，报错码 `3`。
+
+![极性设为亮到暗与内孔不匹配报错 3](./images/exp_polarity_mismatch.png)
+
+**#3 通用极性 `any`**：极性改为 `任意` 时仍稳定测出同一内孔圆。
+
+![极性改为任意时仍稳定测出同一圆](./images/exp_polarity_any.png)
+
+**#4a 失效占位 `-1`**：`Failed_Measurement` 设为 `-1` 时 5 项标量全为 `-1.0`，下游表达式计算不报错。
+
+![Failed_Measurement 设为 -1 时下游表达式不报错](./images/exp_failed_minus1.png)
+
+**#4b 失效占位 `*`**：`Failed_Measurement` 设为 `*` 时因返回字符串导致下游表达式标红 `×`。
+
+![Failed_Measurement 设为 * 时下游表达式因字符串标红](./images/exp_failed_star.png)
+
+**#5 完整性拒收 + 自定义文本**：高最小边缘完整性阈值拒收并返回自定义失败文本 `NO_CIRCLE`。
+
+![高最小边缘完整性拒收并返回自定义失败文本 NO_CIRCLE](./images/exp_completeness_reject.png)
+
+**#6 16 圆中首圆失效（部分失败对齐）**：多圆测量时首圆失效按槽填充 `-1.0`，其余 15 圆正常输出并保持对齐。
+
+![多圆测量时首圆失效按槽填充 -1.0 且其余 15 圆正常输出](./images/exp_multi_partial_fail.png)
+
+**#7 纯矩形 `ROI`（非法类型）**：传入不支持的矩形 ROI 时报错码 `100` 并阻断执行。
+
+![传入不支持的矩形 ROI 时报错 100](./images/exp_unsupported_roi.png)
+
+**#8 混合 `[矩形, 圆形]` `ROI`**：混合矩形与圆形 ROI 时发出黄色警告 `1` 并继续测出有效圆。
+
+![混合矩形与圆形 ROI 时发出警告 1 并继续测出有效圆](./images/exp_mixed_roi.png)
 
 ---
 

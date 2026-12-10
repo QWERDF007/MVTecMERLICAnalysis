@@ -311,17 +311,59 @@ sequenceDiagram
 
 ### 7.1 `merlic_creator.exe` 实机对照实验矩阵
 
-| 实验场景 | 构造方式（基于 `changed_distance` 变体） | 实测 `Tool_State` & 耗时 | 实测输出与界面表现 | 对应实景截图 |
-| :--- | :--- | :--- | :--- | :--- |
-| **1. 断开 `Calibration_Data`（无标定退化）** | 断开 `标定相机` 至 `测量行间距` 的 `Calibration_Data` 连线 | `[0; 确定]`<br>`5.48 ms` | 59 个对象全部正常检出，但 `Object_Widths = [10.425179; 10.774052...]`、`Gap_Widths = [9.396183; 10.921257...]`、`Center_Distances = [19.995798; 21.381015...]` 全退化为 **像素 `px`**。 | ![断开标定数据后退化为像素输出](./images/creator_uncalibrated_px.png) |
-| **2. 极性反转（`light_to_dark` $\to$ `dark_to_light`）** | 保持原 `ROI` 不变，仅把 `Edge_Transition` 改为 `dark_to_light`、`RefWidth=10.5`、`Tol=0.9` | `[0; 确定]`<br>`7.00 ms` | **对象与间隔语义完全对调**：`Object_Widths = [0.5534; 0.4511...]` 测出的是原白间隙，而 `Gap_Widths = [0.5008; 0.5172...]` 恰好是原黑刻线宽！ | ![极性改为暗到亮后对象与间隔互换](./images/creator_dark_to_light.png) |
-| **3. 双矩形 `ROI`（末位优先警告）** | 在 `ROI` 参数内放入第 1 框（顶部刻线）与第 2 框（底部数字区） | **`[1; 此工具仅支持单一 ROI。仅使用最后一个。]`**（黄色警告 `⚠`）<br>`0.91 ms` | 节点右上角及流程树亮黄色警告图标，仅执行第 2 个（最后创建的）矩形 `ROI`，忽略第 1 个框。 | ![传入多个 ROI 仅处理最后一个并显示黄色警告](./images/creator_multi_roi_last_wins.png) |
-| **4. 仅包裹 1 条刻线（单对象边界）** | 将 `ROI` 缩窄至 `l1=28.0` 仅圈住中部第 1 条刻线（`col=675.31`） | **`[0; 确定]`**<br>`0.57 ms` | `Object_Widths = 0.57801464`、`Gap_Widths = []`、`Center_Distances = []`；本节点正常，但下游 `Evaluate Distance` 因对空元组求 `mean` 报错标红 `×`。 | ![仅检出 1 个对象时间隔与中心距离为空](./images/creator_single_object_empty_center.png) |
-| **5. 包裹 2 条刻线（最小有效节距）** | `ROI` 略加宽至 `l1=48.0`（`col=664.71`）覆盖相邻 2 条刻线 | **`[0; 确定]`**<br>`0.72 ms` | 输出 `Object_Widths = [0.530517; 0.536496]`（2 项）、`Gap_Widths = 0.511029`（1 项）、`Center_Distances = 1.044551`（1 项），下游恢复正常。 | ![检出 2 个对象时正常输出 1 个间隔与中心距离](./images/creator_two_objects_ok.png) |
-| **6. 无合格边缘对（对比度过高）** | 保持 `ROI` 不变，将 `Edge_Contrast` 设到上限 `255` | **`[3; 无法在 ROI 内找到行间距。]`**（红色报错 `×`）<br>`0.73 ms` | 所有测量输出置空，节点与下游节点均标红报错。 | ![对比度过高找不到行间距时的红色报错](./images/creator_error_tool_state.png) |
-| **7. 极短 `ROI` 触及底层算子极限** | 保持 `Edge_Width=5.744`，将 `ROI` 长度缩至 `l1=10.0` | **`[100; 执行模糊测量对时出现内部错误()]`**<br>`0.84 ms` | 当 `ROI` 沿测量方向长度过小、不足以支撑当前 `Edge_Width` 的模糊测算窗口时，触发 `fuzzy_measure_pairs()` 内部异常。 | ![极短 ROI 触发 fuzzy_measure_pairs 内部错误 100](./images/creator_fuzzy_measure_error_100.png) |
-| **8. 底部大刻度 `easyTouch` 单击覆盖** | 分别单击底部长刻线间隙与边缘附近区域 | `[0; 确定]`<br>`1.34–1.67 ms` | 每次单击均**直接覆盖**原 `ROI` 与参数：左图自动标定为 `暗到亮`、`RefWidth ≈ 289 px`（`14.3 mm` 宽间距）；右图切换到 `亮到暗`、`RefWidth ≈ 210 px`（`10.2 mm` 跨度）。 | ![底部刻度区单击 easyTouch 自动学习暗到亮 289px](./images/creator_easytouch_bottom_long_ticks_dtl.png) ![底部刻度区单击 easyTouch 切换为亮到暗 210px](./images/creator_easytouch_bottom_long_ticks_ltd.png) |
-| **9. 单击无边缘空白区（清空 ROI）** | 使用 `easyTouch` 单击图像无对比度边缘的纯灰空白区域 | `[0; 确定]`<br>`0.69 ms` | 旧 `ROI` 被清空，输出全部变空，本节点不报错但下游计算空元组时标红。 | ![单击无边缘区域后 ROI 被清空](./images/creator_easytouch_tick_click.png) |
+| 实验场景 | 构造方式（基于 `changed_distance` 变体） | 实测 `Tool_State` & 耗时 | 实测输出与界面表现 |
+| :--- | :--- | :--- | :--- |
+| **1. 断开 `Calibration_Data`（无标定退化）** | 断开 `标定相机` 至 `测量行间距` 的 `Calibration_Data` 连线 | `[0; 确定]`<br>`5.48 ms` | 59 个对象全部正常检出，但 `Object_Widths = [10.425179; 10.774052...]`、`Gap_Widths = [9.396183; 10.921257...]`、`Center_Distances = [19.995798; 21.381015...]` 全退化为 **像素 `px`**。 |
+| **2. 极性反转（`light_to_dark` $\to$ `dark_to_light`）** | 保持原 `ROI` 不变，仅把 `Edge_Transition` 改为 `dark_to_light`、`RefWidth=10.5`、`Tol=0.9` | `[0; 确定]`<br>`7.00 ms` | **对象与间隔语义完全对调**：`Object_Widths = [0.5534; 0.4511...]` 测出的是原白间隙，而 `Gap_Widths = [0.5008; 0.5172...]` 恰好是原黑刻线宽！ |
+| **3. 双矩形 `ROI`（末位优先警告）** | 在 `ROI` 参数内放入第 1 框（顶部刻线）与第 2 框（底部数字区） | **`[1; 此工具仅支持单一 ROI。仅使用最后一个。]`**（黄色警告 `⚠`）<br>`0.91 ms` | 节点右上角及流程树亮黄色警告图标，仅执行第 2 个（最后创建的）矩形 `ROI`，忽略第 1 个框。 |
+| **4. 仅包裹 1 条刻线（单对象边界）** | 将 `ROI` 缩窄至 `l1=28.0` 仅圈住中部第 1 条刻线（`col=675.31`） | **`[0; 确定]`**<br>`0.57 ms` | `Object_Widths = 0.57801464`、`Gap_Widths = []`、`Center_Distances = []`；本节点正常，但下游 `Evaluate Distance` 因对空元组求 `mean` 报错标红 `×`。 |
+| **5. 包裹 2 条刻线（最小有效节距）** | `ROI` 略加宽至 `l1=48.0`（`col=664.71`）覆盖相邻 2 条刻线 | **`[0; 确定]`**<br>`0.72 ms` | 输出 `Object_Widths = [0.530517; 0.536496]`（2 项）、`Gap_Widths = 0.511029`（1 项）、`Center_Distances = 1.044551`（1 项），下游恢复正常。 |
+| **6. 无合格边缘对（对比度过高）** | 保持 `ROI` 不变，将 `Edge_Contrast` 设到上限 `255` | **`[3; 无法在 ROI 内找到行间距。]`**（红色报错 `×`）<br>`0.73 ms` | 所有测量输出置空，节点与下游节点均标红报错。 |
+| **7. 极短 `ROI` 触及底层算子极限** | 保持 `Edge_Width=5.744`，将 `ROI` 长度缩至 `l1=10.0` | **`[100; 执行模糊测量对时出现内部错误()]`**<br>`0.84 ms` | 当 `ROI` 沿测量方向长度过小、不足以支撑当前 `Edge_Width` 的模糊测算窗口时，触发 `fuzzy_measure_pairs()` 内部异常。 |
+| **8. 底部大刻度 `easyTouch` 单击覆盖** | 分别单击底部长刻线间隙与边缘附近区域 | `[0; 确定]`<br>`1.34–1.67 ms` | 每次单击均**直接覆盖**原 `ROI` 与参数：图 8a 自动标定为 `暗到亮`、`RefWidth ≈ 289 px`（`14.3 mm` 宽间距）；图 8b 切换到 `亮到暗`、`RefWidth ≈ 210 px`（`10.2 mm` 跨度）。 |
+| **9. 单击无边缘空白区（清空 ROI）** | 使用 `easyTouch` 单击图像无对比度边缘的纯灰空白区域 | `[0; 确定]`<br>`0.69 ms` | 旧 `ROI` 被清空，输出全部变空，本节点不报错但下游计算空元组时标红。 |
+
+#### 7.1.1 实景截图对照
+
+**1. 断开 `Calibration_Data`（无标定退化）**：断开标定数据后所有宽度与间距退化为像素输出。
+
+![断开标定数据后退化为像素输出](./images/creator_uncalibrated_px.png)
+
+**2. 极性反转（`light_to_dark` $\to$ `dark_to_light`）**：极性改为暗到亮后对象与间隔互换。
+
+![极性改为暗到亮后对象与间隔互换](./images/creator_dark_to_light.png)
+
+**3. 双矩形 `ROI`（末位优先警告）**：传入多个 ROI 时仅处理最后一个并显示黄色警告。
+
+![传入多个 ROI 仅处理最后一个并显示黄色警告](./images/creator_multi_roi_last_wins.png)
+
+**4. 仅包裹 1 条刻线（单对象边界）**：仅检出 1 个对象时间隔与中心距离为空。
+
+![仅检出 1 个对象时间隔与中心距离为空](./images/creator_single_object_empty_center.png)
+
+**5. 包裹 2 条刻线（最小有效节距）**：检出 2 个对象时正常输出 1 个间隔与中心距离。
+
+![检出 2 个对象时正常输出 1 个间隔与中心距离](./images/creator_two_objects_ok.png)
+
+**6. 无合格边缘对（对比度过高）**：对比度过高找不到行间距时的红色报错表现。
+
+![对比度过高找不到行间距时的红色报错](./images/creator_error_tool_state.png)
+
+**7. 极短 `ROI` 触及底层算子极限**：极短 ROI 触发 `fuzzy_measure_pairs` 内部错误 `100`。
+
+![极短 ROI 触发 fuzzy_measure_pairs 内部错误 100](./images/creator_fuzzy_measure_error_100.png)
+
+**8a. 底部大刻度 `easyTouch` 单击覆盖（暗到亮 `289 px`）**：单击底部长刻线间隙自动学习暗到亮 `289 px`。
+
+![底部刻度区单击 easyTouch 自动学习暗到亮 289px](./images/creator_easytouch_bottom_long_ticks_dtl.png)
+
+**8b. 底部大刻度 `easyTouch` 单击覆盖（亮到暗 `210 px`）**：单击边缘附近区域切换为亮到暗 `210 px`。
+
+![底部刻度区单击 easyTouch 切换为亮到暗 210px](./images/creator_easytouch_bottom_long_ticks_ltd.png)
+
+**9. 单击无边缘空白区（清空 ROI）**：单击无边缘空白区域后 ROI 被清空。
+
+![单击无边缘区域后 ROI 被清空](./images/creator_easytouch_tick_click.png)
 
 ---
 
