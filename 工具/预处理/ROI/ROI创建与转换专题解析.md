@@ -1,7 +1,7 @@
 # ROI 创建与转换专题解析（`T7-E`：6 工具 / 22 过程）
 
 > **类别**：预处理 → ROI｜**覆盖工具**：`Convert_ROI_to_Region`、`Create_Circle`、`Create_Paraxial_Rectangle`、`Create_Point`、`Create_Rectangle`、`Create_Segment`（合计 `22` 过程 / `22` `<xb>`，`halcon=26.05.0.1`）  
-> **示例命中**：全部 **`0 / 37`**（无随附 `.mvapp` 示例与实机截图）｜**互补工具**：[Convert_Region_to_ROI.md](../将区域转换为ROI/Convert_Region_to_ROI.md)（基线已完成）
+> **示例命中**：全部 **`0 / 37`**（无随附 `.mvapp` 示例与实机截图）｜**互补工具**：[Convert_Region_to_ROI.md](./将区域转换为ROI/Convert_Region_to_ROI.md)（基线已完成）
 
 ---
 

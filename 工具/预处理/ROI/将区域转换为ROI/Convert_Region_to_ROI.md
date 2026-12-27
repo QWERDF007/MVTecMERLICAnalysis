@@ -2,10 +2,10 @@
 
 > **分析目标**：`merlic_creator.exe` 中的「将区域转换为 ROI」（`Convert_Region_to_ROI`）工具  
 > **工具源文件**：`Convert_Region_to_ROI.mvtool`（`6,185` B，SHA-256 `7d2f236656f395be2c75c672ef83ca9c8fc2c63fb4f11beba8bbac2d2fd541b1`，`file_version="1.2"`，`halcon_version="26.05.0.1"`，含 **2** 个 `public` 过程；`<xb>` 过程体加密）  
-> **共享依赖与互逆工具**：`MERLICHelper.hdpl`（`Me_gen_empty_roi_tuple`、`Me_insert_circle`、`Me_insert_paraxial_rect`、`Me_insert_rect`、`Me_insert_point`、`Me_insert_line`） | 同分类互逆工具 `Convert_ROI_to_Region.mvtool`（`5,503` B，SHA-256 `10d0a39d4271bf4dc38a2e10193b9ce27c81dc3e6022646bd9221e3adf4bca32`） | 下游协同 [`Merge_Regions.md`](../../后处理/合并区域/Merge_Regions.md) 与 [`Get_Paraxial_Rectangle_Properties.md`](../../后处理/获取与坐标轴平行的矩形属性/Get_Paraxial_Rectangle_Properties.md)  
+> **共享依赖与互逆工具**：`MERLICHelper.hdpl`（`Me_gen_empty_roi_tuple`、`Me_insert_circle`、`Me_insert_paraxial_rect`、`Me_insert_rect`、`Me_insert_point`、`Me_insert_line`） | 同分类互逆工具 `Convert_ROI_to_Region.mvtool`（`5,503` B，SHA-256 `10d0a39d4271bf4dc38a2e10193b9ce27c81dc3e6022646bd9221e3adf4bca32`） | 下游协同 [`Merge_Regions.md`](../../../后处理/合并区域/Merge_Regions.md) 与 [`Get_Paraxial_Rectangle_Properties.md`](../../../后处理/获取与坐标轴平行的矩形属性/Get_Paraxial_Rectangle_Properties.md)  
 > **官方手册**：`convert_region_to_roi.html`（`Preprocessing -> ROI` / `预处理 -> ROI`，zh-cn / en-us）与 `QuickInfo`（`Convert_region_to_roi`）  
 > **官方示例情况**：全量扫描 `examples/` 下全部 **37** 个 `.mvapp`（解压读取内部 `merlic_program.xml`），确认 **0 个**官方示例直接引用本工具；本文全部实机数据与 **21** 张截图均来自可控 `.mvapp` 实验结合 `Write_To_File` 全精度遥测与下游 `Get_*_Properties` 属性校验  
-> **交互与渲染机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../通用/EasyTouch交互与渲染机制深度解析.md)（非 EasyTouch 型：无 `_MouseMoved`/`_MouseClicked`/`_Init`/`_UpdateParams` 与 `Training`，左侧 5 个 ROI 绘制按钮全部灰显禁用）
+> **交互与渲染机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（非 EasyTouch 型：无 `_MouseMoved`/`_MouseClicked`/`_Init`/`_UpdateParams` 与 `Training`，左侧 5 个 ROI 绘制按钮全部灰显禁用）
 
 ---
 

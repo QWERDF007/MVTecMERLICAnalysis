@@ -3,7 +3,7 @@
 > **分析对象**：MVTec MERLIC 26.10 预处理工具 `Crop_Image`（界面显示名：**裁剪图像**）  
 > **所属目录分类**：`Preprocessing -> Image Transformation`（工具库：**预处理 → 图像转换**）  
 > **底层依托**：`D:\wt\MVTec\MERLIC-26.10\tools\Crop_Image.mvtool`（`halcon_version="26.05.0.1"`） + `D:\wt\MVTec\MERLIC-26.10\bin\x64-win64\merlic_creator.exe` + `hdevenginecpp.dll` + `halconcpp.dll` / `halcon.dll`  
-> **关联架构文档**：[工具工作区参数、显示与交互机制深度解析](../../../../通用/工具工作区参数、显示与交互机制深度解析.md) · [EasyTouch 交互与渲染机制深度解析](../../../../通用/EasyTouch交互与渲染机制深度解析.md) · [左侧流程图方案、交互与连线机制深度解析](../../../../通用/左侧流程图方案、交互与连线机制深度解析.md) · [对齐图像 (`Align_Image`)](../../../对齐/对齐图像/Align_Image.md) · [将区域转换为 ROI (`Convert_Region_to_ROI`)](../../将区域转换为ROI/Convert_Region_to_ROI.md)
+> **关联架构文档**：[工具工作区参数、显示与交互机制深度解析](../../../通用/工具工作区参数、显示与交互机制深度解析.md) · [EasyTouch 交互与渲染机制深度解析](../../../通用/EasyTouch交互与渲染机制深度解析.md) · [左侧流程图方案、交互与连线机制深度解析](../../../通用/左侧流程图方案、交互与连线机制深度解析.md) · [对齐图像 (`Align_Image`)](../../对齐/对齐图像/Align_Image.md) · [将区域转换为 ROI (`Convert_Region_to_ROI`)](../ROI/将区域转换为ROI/Convert_Region_to_ROI.md)
 
 ---
 
