@@ -42,6 +42,18 @@
 | **工具逻辑层** | `Measure_Circle.mvtool`（`58,687` B，14 个过程） | 封装圆形参数校验、与 `Alignment_Data` 刚体跟随、多圆循环 Metrology 拟合、`Failed_Measurement` 失效回退填充、`Calibration_Data` 世界坐标变换，以及 `easyTouch` 选边学参、极性判定与 `easyTouch+` 参数融合。 |
 | **共享与算子内核层** | `MERLICHelper.hdpl`、`ToolShares.hdpl`、`halcon.dll`、`halconcpp.dll` | `MERLICHelper.hdpl` 提供 12 元圆形 ROI 读写原语（`Me_get_circle`、`Me_insert_circle`、`Me_modify_circle`、`Me_add_roi_support_circle`、`Me_get_roi_regions`）；`ToolShares.hdpl` 提供 `MeShares_check_for_unsupported_roi` 等；`halconcpp.dll` / `halcon.dll` 提供 `HMetrologyModel`、`EdgesSubPix`、`FitCircleContourXld` 及相机标定平面坐标变换。 |
 
+#### 图 ①：架构图（2D 圆形 Metrology 与 `easyTouch+` 分层）
+
+```mermaid
+flowchart LR
+    HOST["merlic_creator / rte"] --> ENG["hdevenginecpp.dll"]
+    ENG --> MVT["Measure_Circle.mvtool (14 过程 / 14 xb)"]
+    MVT --> HLP["MERLICHelper.hdpl + ToolShares.hdpl"]
+    MVT --> MET["halconcpp.dll::HMetrologyModel (Add/ApplyMetrologyModel)"]
+    MVT --> SUB["halconcpp.dll::EdgesSubPix + FitCircleContourXld"]
+    MET --> OUT["Circle / Radius / X / Y / Edge_Completeness / Shape_Quality / Used_Edges"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与核心算法原理
@@ -106,6 +118,16 @@
    - **`Shape_Quality`**（`[0, 1]`）：圆形状拟合质量评分（越接近 `1` 表示越接近理想正圆；实测清晰工业圆孔及栅格圆通常在 `0.77–0.88` 区间，见下文第 6 节）；
    - **`Failed_Measurement`**（默认 `ignore`，可选 `-1` / `*` / 自定义字符串）：控制当某圆测量失败时，**5 项标量结果（`Radius`、`X`、`Y`、`Edge_Completeness`、`Shape_Quality`）** 返回空、`-1`、`*` 还是自定义占位文本，用于维持多圆阵列索引对齐。
 
+#### 图 ②：原理图（由内向外径向极性与 `Alignment_Data` / `Calibration_Data` 正交分工）
+
+```mermaid
+flowchart LR
+    ROI["圆形 ROI (12*N)"] --> ALN["测量前: Alignment_Data 刚体随动变换"]
+    ALN --> RAD["径向扫描 (圆心 -> 圆外): light_to_dark / dark_to_light / any"]
+    RAD --> TOL["搜索带宽 Radius_Tolerance (1..150 px) + 完整性 >= Min_Edge_Completeness"]
+    TOL --> CAL["测量后: Calibration_Data 映射世界坐标 X/Y/Radius"]
+```
+
 ---
 
 ### 2.4 算法流程推演与 `easyTouch` / `easyTouch+` 学习机制
@@ -161,7 +183,7 @@ flowchart TD
 
 ### 3.1 `Measure_Circle.mvtool` 全部 14 个过程签名全集
 
-提取自 `E:\Softwares\MVTec\merlic\MERLIC-26.10\tools\Measure_Circle.mvtool`（共 **14** 个过程，所有 `<xb>` 均加密）：
+提取自 `D:\wt\MVTec\MERLIC-26.10\tools\Measure_Circle.mvtool`（共 **14** 个过程，所有 `<xb>` 均加密）：
 
 | # | 过程名 | `access` | 精确参数签名（`io` / `ic` → `oo` / `oc`） | 核心职责（基于签名与实测推断） |
 | :-: | :--- | :---: | :--- | :--- |
@@ -416,3 +438,14 @@ sequenceDiagram
    - **批量多圆检测必须关注 `Failed_Measurement` 槽位对齐**：当用 `Measure_Circle` 同时测 16 个圆孔并与 CAD 模板索引一一比对时，推荐将 `Failed_Measurement` 设为 `-1`（或明确哨兵值），避免默认 `ignore` 造成某孔缺损时后续索引错位或数组长度缩水。
    - **用“已知标准圆 + `Determine_Pixel_Size`”建立无标定板现场尺度**：若工况无空间视角畸变（如远心镜头），可像 `measure_distance_segment_circle_calibrated.mvapp` 一样用一个已知物理直径的标准孔（`Measure_Circle` $\to$ `Determine_Pixel_Size`）动态标定像素当量，直接赋予下游测量圆物理毫米级坐标与半径。
    - **混测异极性同心/相邻圆善用 `easyTouch+` 与 `any`**：当同一视野既要测亮孔（`亮到暗`）又要测暗柱（`暗到亮`）时，无需强行拆分成两个工具节点，直接用 `Ctrl + 单击`（`easyTouch+`）选中即可自动合并为 `any`；但若两者对比度差异悬殊且周边存在干扰杂边，仍建议按极性拆分成两个独立 `Measure_Circle` 节点以获得更高抗干扰性。
+
+---
+
+## 8. 阶段 A6 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 核验结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **示例命中计数** | **`4 / 37`**（含 `observability_measure_distance_segment_circle_calibrated.mvapp`） | 双语手册仅列 `3` 份，漏列容器观测变体 |
+| **异机旧路径清理** | `D:\wt\MVTec\MERLIC-26.10\tools\Measure_Circle.mvtool` | 清理 `1` 处异机 E 盘旧路径 |
+| **REA 复用与 26.10 RN** | `4/4` `.mvapp` 均已保留（`ev_c6157ffb...` / `ev_9b3386cc...` / `ev_62fe969f...` / `ev_77651663...`） | `26.10.0` `release_notes.html` **`0`** 处专项提及；`.qm` `23` 条 |
+| **内部拼写保留** | `_ApplyMetrologyModelIterative` 参数原名 `Edge_TRansition` | 原厂 XML 大小写笔误 |

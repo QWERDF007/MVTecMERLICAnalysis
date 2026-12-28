@@ -1,7 +1,7 @@
 # `Measure_Row_Spacing`（测量行间距）逆向分析与技术说明
 
 > **分析目标**：`merlic_creator.exe` 中的「测量行间距」（`Measure_Row_Spacing`）工具  
-> **工具源文件**：`Measure_Row_Spacing.mvtool`（`38,362` B，`halcon_version="26.05.0.1"`，含 **8** 个过程：`6` `public` + `2` `access="local"`；`<xb>` 过程体加密）  
+> **工具源文件**：`Measure_Row_Spacing.mvtool`（`38,362` B，SHA-256 `f12e1a2dd20a776012e7374a181cd82f3217728998294b8211378290b801120c`，`halcon_version="26.05.0.1"`，含 **8** 个过程：`6` `public` + `2` `access="local"`；`<xb>` 过程体加密）  
 > **共享依赖库**：`MERLICHelper.hdpl`（`134,009` B） | `ToolShares.hdpl`（`196,838` B）  
 > **官方手册**：`measure_row_spacing.html`（中/英文手册与 QuickInfo）  
 > **官方示例工程**：`calibrate_for_ruler_simple.mvapp` | `calibrate_for_ruler_distorted.mvapp` | `calibrate_for_ruler_changed_distance.mvapp`  
@@ -36,6 +36,17 @@
 | **宿主层（UI 与生命周期编排）** | `merlic_creator.exe`（Qt6 + `hdevenginecpp.dll`） | 1. 启动/加载工具时调用 `_Info` 解析面板布局（仅允许左上角 `roi_rect2` 旋转矩形绘制，其余几何工具置灰；默认将 `Reference_Object_Width` 与 `Object_Width_Tolerance` 置于可见基本栏，`ROI` 与 `Alignment_Data` 折叠在 `+` 下）；<br>2. 通过 `HDevProcedureCall::SetInputCtrlParamTuple` / `SetInputIconicParamObject` / `Execute` / `GetOutputCtrlParamTuple` 调度 `_Init`、`_UpdateParams` 与主过程 `Measure_Row_Spacing`；<br>3. 转发图像画布鼠标事件至 `_MouseMoved` / `_MouseClicked` 实现单选 `easyTouch`（无 `Training` 切换面板，按住 `Ctrl` 无效或提示不支持 `easyTouch+`）；<br>4. 注入宿主标准字段：`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`。 |
 | **工具逻辑层** | `Measure_Row_Spacing.mvtool` | 封装全部 8 个过程（6 个 `public` + 2 个 `local`：`_Learn` 与 `_LearnMulti`），完成 `ROI` 单一性校验、与 `Alignment_Data` 刚体联动、`fuzzy_measure_pairs` 边缘对提取、与 `Calibration_Data` 坐标转换及 `Object_Widths` / `Gap_Widths` / `Center_Distances` / `Parallel_Edges` 组装。 |
 | **共享与算子内核层** | `MERLICHelper.hdpl`、`ToolShares.hdpl`、`halcon.dll` | `MERLICHelper.hdpl` 提供 12 元 ROI 元组构建与校验原语（`Me_add_roi_support_rectangle`、`Me_allow_only_one_roi`、`Me_get_rect`、`Me_insert_rect` 等）；`halcon.dll` / `halconcpp.dll` 提供 1D 卡尺测量算子（`gen_measure_rectangle2`、`fuzzy_measure_pairs` 等）及相机标定坐标映射。 |
+
+#### 图 ①：架构图（1D 模糊测量对与单选 `easyTouch` 分层）
+
+```mermaid
+flowchart LR
+    HOST["merlic_creator / rte"] --> ENG["hdevenginecpp.dll"]
+    ENG --> MVT["Measure_Row_Spacing.mvtool (6 public + 2 local / 8 xb)"]
+    MVT --> HLP["MERLICHelper.hdpl (Me_allow_only_one_roi)"]
+    MVT --> FUZ["halconcpp.dll::HMeasure (GenMeasureRectangle2 + FuzzyMeasurePairs)"]
+    FUZ --> OUT["Parallel_Edges (逆序) + Object_Widths + Gap_Widths + Center_Distances"]
+```
 
 ---
 
@@ -97,6 +108,17 @@
      - **`Object_Widths`（以及 `Gap_Widths`、`Center_Distances`）**：**始终按 `ROI` 方向箭头 `phi` 的前进顺序排列**（例如 `phi ≈ 0` 从左到右递增，`phi ≈ π` 从右到左递增）；
      - **`Parallel_Edges`（12 元素/矩形）**：**始终以完全逆序存放**（即 `Parallel_Edges[k]` 对应 `Object_Widths[N - 1 - k]`，最大偏差 `0.000000`），且 12 元组中的 `[9]` 直接存放该对象已标定/未标定的完整宽度 $w$！若下游按索引对齐每个平行边缘矩形与其宽度，必须注意这一逆序关系。
 
+#### 图 ②：原理图（周期条纹投影与 `Object_Widths` / `Gap_Widths` / `Center_Distances` 关系）
+
+```mermaid
+flowchart LR
+    ROI["单一旋转矩形 ROI (箭头方向 = 行间距方向 Phi)"] --> PROF["1D 灰度投影平均 -> 模糊边缘对提取"]
+    PROF --> OBJ["O_0..O_{N-1}: Object_Widths (w_i)"]
+    OBJ --> GAP["相邻间隙: Gap_Widths (g_i)"]
+    OBJ --> PIT["节距: Center_Distances (d_i = g_i + (w_i+w_{i+1})/2)"]
+    OBJ --> REV["Parallel_Edges 按 N-1..0 逆序存储"]
+```
+
 ---
 
 ### 2.4 底层算法原理与单选 `easyTouch` 学习机制
@@ -131,7 +153,7 @@
 
 ## 3. `.mvtool` 全部 8 个过程签名全集
 
-提取自 `E:\Softwares\MVTec\merlic\MERLIC-26.10\tools\Measure_Row_Spacing.mvtool`（共 **8** 个过程：`6` 个 `public` + `2` 个 `access="local"`）：
+提取自 `D:\wt\MVTec\MERLIC-26.10\tools\Measure_Row_Spacing.mvtool`（共 **8** 个过程：`6` 个 `public` + `2` 个 `access="local"`）：
 
 | # | 过程名 | 作用域 | 精确参数签名（`io` / `ic` → `oo` / `oc`） | 核心职责 |
 | :-: | :--- | :---: | :--- | :--- |
@@ -382,3 +404,13 @@ sequenceDiagram
    - **合理收紧 `Object_Width_Tolerance`**：默认 `0.9`（`±90%`）非常宽松（甚至把 `0.1×` 到 `1.9×` 的污渍/反光条纹都纳入候选）。在目标宽度稳定的产线场景（如固定线宽的 IC 引脚），建议把 `Object_Width_Tolerance` 收紧到 `0.25–0.4`，防止局部污点插队拆散正确边缘对。
    - **畸变视野必须配合 `Calibrate_Camera` 或 `Rectify_Image`**：若镜头存在明显桶形/枕形畸变或倾斜透视，直接接入 `Calibration_Data`（或像 `calibrate_for_ruler_distorted.mvapp` 先做 `Rectify_Image`）可消除边缘位置越靠近画面四角误差越大的系统偏差；若使用 `Reference_ROI` 重定工作平面高度尺度，注意 `Calibrate_Camera` 此时以 `Distance_In_World` 的实际输入单位为准。
    - **下游防止单对象/零对象空元组崩塌**：在 `Evaluate_Expression` 消费 `Center_Distances` 前，注意当视野意外只剩 `0` 或 `1` 个对象时 `Center_Distances` 为空 `[]`，直接调用 `mean(Center_Distances)` 会导致表达式节点标红 `×`，可结合 `|Center_Distances| > 0` 做保护判断。
+
+---
+
+## 8. 阶段 A6 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 核验结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **异机旧路径清理** | `D:\wt\MVTec\MERLIC-26.10\tools\Measure_Row_Spacing.mvtool` | 清理 `1` 处异机 E 盘旧路径 |
+| **`.mvtool` / `.qm` 核验** | `38,362` B / `8` 过程 / `18` `.qm` 词条 | `Object_Width_Tolerance` `.qm` 译作 `参考对象容差` |
+| **示例命中 / REA / 26.10 RN** | `3 / 37`（`ev_9a2cc67e...` / `ev_dfff0f67...` / `ev_26192531...`） | 与双语手册一致；`26.10.0` `release_notes.html` **`0`** 处点名 |

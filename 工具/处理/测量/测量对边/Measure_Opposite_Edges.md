@@ -18,11 +18,22 @@
 
 | 层级组件 | 关键文件路径 | SHA-256 / 规模 | 职责边界 |
 | --- | --- | --- | --- |
-| **宿主桌面应用** | `E:\Softwares\MVTec\merlic\MERLIC-26.10\bin\x64-win64\merlic_creator.exe` | `fa753a1e...` (`79,586,168 B`, 57 PE imports) | Qt6 界面调度、ROI 绘制与交互鼠标坐标映射、`easyTouch`/`easyTouch+` 事件分发（触发 `_MouseMoved` / `_MouseClicked`）、HDevEngine 引擎托管及图形层（`ROI`、`Segments`、`Used_Edges`）渲染 |
-| **工具定义文件** | `E:\Softwares\MVTec\merlic\MERLIC-26.10\tools\Measure_Opposite_Edges.mvtool` | `E82912A3...` (`29,870 B`, 6 个过程) | 工具元数据 `<docu>`、参数默认值/值域/混合类型契约、主执行与本地配对过程 `Measure_Opposite_Edges_FindPairEdge`、交互回调实现 |
-| **HDevelop 引擎** | `E:\Softwares\MVTec\merlic\MERLIC-26.10\bin\x64-win64\hdevenginecpp.dll` | `7092d009...` (`26,530,168 B`, `1,045` 导出) | 解释/JIT 执行加密 `.mvtool` 与 `ToolShares.hdpl` 过程，维护 `ToolHandle` 会话状态 |
+| **宿主桌面应用** | `D:\wt\MVTec\MERLIC-26.10\bin\x64-win64\merlic_creator.exe` | `fa753a1e...` (`79,586,168 B`, 57 PE imports) | Qt6 界面调度、ROI 绘制与交互鼠标坐标映射、`easyTouch`/`easyTouch+` 事件分发（触发 `_MouseMoved` / `_MouseClicked`）、HDevEngine 引擎托管及图形层（`ROI`、`Segments`、`Used_Edges`）渲染 |
+| **工具定义文件** | `D:\wt\MVTec\MERLIC-26.10\tools\Measure_Opposite_Edges.mvtool` | `e82912a3...` (`29,870 B`, 6 个过程) | 工具元数据 `<docu>`、参数默认值/值域/混合类型契约、主执行与本地配对过程 `Measure_Opposite_Edges_FindPairEdge`、交互回调实现 |
+| **HDevelop 引擎** | `D:\wt\MVTec\MERLIC-26.10\bin\x64-win64\hdevenginecpp.dll` | `7092d009...` (`26,530,168 B`, `1,045` 导出) | 解释/JIT 执行加密 `.mvtool` 与 `ToolShares.hdpl` 过程，维护 `ToolHandle` 会话状态 |
 | **HALCON 算子库** | `halconcpp.dll` / `halcon.dll` | `12b39600...` (`13,824` 导出) / `91678330...` (`7,344` 导出) | 提供 `EdgesSubPix`/`IPEdgesSubPix`、`HMetrologyModel`（`AddMetrologyObjectLineMeasure`）、`FitLineContourXld`、`DistancePl`/`DistanceSs`/`AngleLl` 等底层亚像素测量与几何计算算子 |
 | **兄弟工具对比** | `Measure_Parallel_Edges.mvtool` (`32,316 B`) / `Measure_Segment_To_Segment.mvtool` (`37,288 B`) | — | 详见第 1.1 节对比 |
+
+#### 图 ①：架构图（双向非平行对边配对分层）
+
+```mermaid
+flowchart LR
+    HOST["merlic_creator / rte"] --> ENG["hdevenginecpp.dll"]
+    ENG --> MVT["Measure_Opposite_Edges.mvtool (6 过程 / 6 xb)"]
+    MVT --> SH["ToolShares.hdpl (MeShares_EdgesLearnComplete / DoMeasureFullWithCalib)"]
+    SH --> HAL["halconcpp.dll (EdgesSubPix / FitLineContourXld / DistancePl / AngleLl)"]
+    HAL --> OUT["Segments + Min/Max/Avg_Distance + Angle + Edge_Completeness + Used_Edges"]
+```
 
 ### 1.1 与相邻测量工具的接口边界对比
 
@@ -44,7 +55,7 @@
 
 ### 2.2 MERLIC Creator 实景界面与官方示例对照
 
-官方唯一内置示例为 `E:\Softwares\MVTec\merlic\MERLIC-26.10\examples\mvapps\measure_distance_to_center_led.mvapp`，其中 Tool 9（`LED Left`）与 Tool 10（`LED Right`）接入了前级 `Determine_Alignment_With_Matching`（对齐）与 `Determine_Pixel_Size`（像素标定 `0.02857445 mm/px`），测量 LED 器件两侧暗色引脚内间距。
+官方唯一内置示例为 `D:\wt\MVTec\MERLIC-26.10\examples\mvapps\measure_distance_to_center_led.mvapp`，其中 Tool 9（`LED Left`）与 Tool 10（`LED Right`）接入了前级 `Determine_Alignment_With_Matching`（对齐）与 `Determine_Pixel_Size`（像素标定 `0.02857445 mm/px`），测量 LED 器件两侧暗色引脚内间距。
 
 - **默认收起视图**仅展示：`图像`、`对齐数据`、`标定数据`、`边缘对比度`、`边缘宽度`、`边缘变换`（输入）与 `段`、`平均距离`、`角度`、`工具状态`（输出）。
 - **全端口展开视图**额外露出隐藏连接器：`ROI`、`最小边缘完整性`、`测量失败`（输入）与 `已使用边缘`、`最小距离`、`最大距离`、`边缘完整性`、`处理时间`（输出）。
@@ -72,6 +83,17 @@
      - 调高至 `0.6` 时立即失败并报错误码 `3`。
    - **实证结论**：`Edge_Completeness` 输出一对边缘中**较弱一侧的完整度 `min(Comp_1, Comp_2)`**，且两条对边必须**各自同时满足 `>= Minimum_Edge_Completeness`**。
 
+#### 图 ②：原理图（`+Phi`/`Phi+pi` 外向内双向搜索与倾斜对边垂直投影）
+
+```mermaid
+flowchart LR
+    ROI["矩形 ROI (全长 Length1 x Length2)"] --> D1["+Phi 外向内搜索 -> S1 (Comp_1)"]
+    ROI --> D2["Phi+pi 外向内搜索 -> S2 (Comp_2)"]
+    D1 --> CMP["Edge_Completeness = min(Comp_1, Comp_2)"]
+    D2 --> CMP
+    CMP --> DIST["Min/Max = 端点至斜边垂距 / Avg = (Min+Max)/2 / Angle in [0, 180]"]
+```
+
 ### 2.4 底层算法流程推演与 `easyTouch` / `FindPairEdge` 配对机制
 
 结合 `Measure_Opposite_Edges.mvtool`（6 过程）、`ToolShares.hdpl`（`MeShares_EdgesLearnComplete` 与 `MeShares_DoMeasureFullWithCalib` 接口签名）以及 `halconcpp.dll` 导出符号，可重建其运行时内部处理链路如下（括号内为推断的 HALCON / 共享过程对应环节）：
@@ -80,16 +102,16 @@
 flowchart TD
     A["输入 Image + ROI 列表 + Alignment_Data + Calibration_Data"] --> B["选取第 1 通道图像 并按 Alignment_Data 仿射对齐 ROI"]
     B --> C["按每组 rectangle ROI 拆分为正/反双向搜索通道 (+Phi 与 Phi+π)"]
-    C --> D["调用共享测量内核 MeShares_DoMeasureFullWithCalib<br/>(基于 Edge_Width, Edge_Contrast, Edge_Transition, MinScore, FirstLast)"]
-    D --> E1["方向 +Phi 提取第 1 侧边缘点集 (Used_Edges_1)<br/>拟合线段 S1 并计算完整度 Comp_1"]
-    D --> E2["方向 Phi+π 提取第 2 侧边缘点集 (Used_Edges_2)<br/>拟合线段 S2 并计算完整度 Comp_2"]
-    E1 --> F{"两方向均有效且<br/>min(Comp_1, Comp_2) >= Minimum_Edge_Completeness ?"}
+    C --> D["调用共享测量内核 MeShares_DoMeasureFullWithCalib\n(Edge_Width / Contrast / Transition / MinScore / FirstLast)"]
+    D --> E1["方向 +Phi 提取第 1 侧边缘点集 (Used_Edges_1)\n拟合线段 S1 并计算完整度 Comp_1"]
+    D --> E2["方向 Phi+π 提取第 2 侧边缘点集 (Used_Edges_2)\n拟合线段 S2 并计算完整度 Comp_2"]
+    E1 --> F{"两方向均有效且\nmin(Comp_1, Comp_2) >= Minimum_Edge_Completeness ?"}
     E2 --> F
-    F -- "是" --> G["经 Calibration_Data 映射世界坐标线段 (若有效)<br/>计算夹角 Angle ∈ [0°, 180°] 与端点垂直投影距离 Min / Max"]
-    G --> H["Average_Distance = (Minimum_Distance + Maximum_Distance) / 2<br/>Edge_Completeness = min(Comp_1, Comp_2)<br/>追加输出 Segments=[S1, S2] 与 Tool_State=0"]
-    F -- "否" --> I{"检查 Failed_Measurement<br/>是否为 'ignore'?"}
-    I -- "是 ('ignore')" --> J["不向结果元组追加该 ROI 数值项<br/>Tool_State = 3 (错误码)"]
-    I -- "否 (如 '-1', '*', 自定义串)" --> K["所有 5 个数值输出端口各自追加该占位值<br/>Segments 与 Used_Edges 保持空并置 Tool_State = 3"]
+    F -- "是" --> G["经 Calibration_Data 映射世界坐标线段 (若有效)\n计算夹角 Angle ∈ [0°, 180°] 与端点垂直投影距离 Min / Max"]
+    G --> H["Average_Distance = (Minimum_Distance + Maximum_Distance) / 2\nEdge_Completeness = min(Comp_1, Comp_2)\n追加输出 Segments=[S1, S2] 与 Tool_State=0"]
+    F -- "否" --> I{"检查 Failed_Measurement\n是否为 'ignore'?"}
+    I -- "是 ('ignore')" --> J["不向结果元组追加该 ROI 数值项\nTool_State = 3 (错误码)"]
+    I -- "否 (如 '-1', '*', 自定义串)" --> K["所有 5 个数值输出端口各自追加该占位值\nSegments 与 Used_Edges 保持空并置 Tool_State = 3"]
 ```
 
 #### （1）`easyTouch` 鼠标悬停与点击配对原理（`Measure_Opposite_Edges_FindPairEdge`）
@@ -277,3 +299,14 @@ sequenceDiagram
 | `[3]` `无法为编号为 %1 的 ROI 找到相反的边缘` (`Could not find opposite edges for ROI No.: %1`) | 1. 矩形 `Length1` 未覆盖待测两条边或外侧未留足够背景过渡宽度（至少应较边间距宽出 `10~20 px`）。<br>2. `Edge_Transition` 方向搞反（忘记“外到内”语义）。<br>3. `Edge_Contrast` 过高、或较弱一侧边缘完整度低于 `Minimum_Edge_Completeness`。 | 1. 适当放大 `ROI` 在箭头方向的全长 `Length1`；<br>2. 确认极性为外向内（必要时暂切 `any` 定位）；<br>3. 展开 `Used_Edges` 观察弱边缺失情况，调低 `Edge_Contrast` 或 `Minimum_Edge_Completeness`（注意模糊边界需匹配较大 `Edge_Width`）。 |
 | `easyTouch+` 忽略提示 (`Note: This edge has an opposite transition compared to the previously trained one`) | 在 `easyTouch+` 增量多选时，新点击边对的极性方向与既定 `Edge_Transition` 相反。 | 保持目标极性一致，或手动将 `Edge_Transition` 改为 `any`。 |
 | 与 `Measure_Parallel_Edges` / `Measure_Segment_To_Segment` 选型建议 | — | 若确定待测双边平行且仅需单一宽度，可用 `Measure_Parallel_Edges`；若双边可能存在微小/明显倾斜（需同时监控最大/最小局部间距、倾角或过滤断边完整度），应优先选用 **`Measure_Opposite_Edges`**；若需自由控制两条边缘各自独立的 ROI 与搜寻方向，则使用双 `Measure_Oriented_Edge_Segment` + `Measure_Segment_To_Segment`。 |
+
+---
+
+## 8. 阶段 A6 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 核验结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **异机旧路径清理** | 全部 `4` 处改为 `D:\wt\MVTec\MERLIC-26.10\...` | 清零异机 E 盘旧路径残留 |
+| **`.mvtool` 契约与 `.qm`** | `29,870` B / SHA-256 `e82912a37425f7272941dfa126097d5f8d9b525269102a7ef6ed90925dda7d45` / `6` 过程 / `22` `.qm` 词条 | 与手册一致 |
+| **示例命中 / REA / 26.10 RN** | `1 / 37`（`measure_distance_to_center_led.mvapp`，复用 `ev_91597ea9...`） | `26.10.0` `release_notes.html` **`0`** 处点名 |
+| **Mermaid 卫生** | 清理原流程图 `<br/>`，补齐图 ① 架构图与图 ② 原理图 | 达 `4` 类图且 `0` HTML 标签 |

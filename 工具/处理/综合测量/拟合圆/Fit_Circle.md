@@ -40,7 +40,18 @@
 | :--- | :--- | :--- |
 | **宿主层（UI 与生命周期编排）** | `merlic_creator.exe`（Qt6 + `hdevenginecpp.dll`） | 1. 调用 `Fit_Circle_Info()` 解析工具配置：未连接上游 `Points` 时，在左侧垂直 ROI 工具栏**同时启用点、段、与坐标轴平行的矩形、矩形、圆形全部 5 类绘制按钮**；默认可见参数为 **`图像`、`点`、`拟合方法`**（无 `+` 折叠），仅将 `段起点半径`、`段终点半径`、`处理时间` 折叠于底部结果栏 `+` 内；<br>2. 因 `.mvtool` 不声明 `_MouseMoved`、`_MouseClicked`、`_Init` 与 `_UpdateParams`，宿主不挂载 EasyTouch 悬停/Ctrl+多选状态机，所有画布手绘的 ROI 直接累加写入 `Points`；<br>3. 注入宿主标准字段：`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`。 |
 | **工具逻辑层** | `Fit_Circle.mvtool`（`7,815` B，2 过程） | 仅暴露 `Fit_Circle` 与 `Fit_Circle_Info` 两个公开过程：校验 `Points` 数量（`>= 3`）、提取任意 ROI 类型中心点并检查标定一致性、调度圆拟合与构造起止半径段、评估 `Score`。 |
-| **共享与算子内核层** | `MERLICHelper.hdpl`、`ToolShares.hdpl`、`halcon.dll`、`halconcpp.dll` | `MERLICHelper.hdpl` 提供 12 元 ROI 解码（`Me_get_point`、`Me_get_circle`、`Me_get_rect`、`Me_get_segment` 等）与结果组装（`Me_insert_circle`、`Me_insert_segment`）；`halconcpp.dll` / `halcon.dll` 提供 `FitCircleContourXld`（`HXLDFitCircle` / `HXLDFitCircleAlgebraic` / `HFitCircleGeometric`）拟合内核。 |
+| **共享与算子内核层** | `MERLICHelper.hdpl`、`ToolShares.hdpl`、`halcon.dll`、`halconcpp.dll` | `MERLICHelper.hdpl` 提供 12 元 ROI 解码（`Me_get_point`、`Me_get_circle`、`Me_get_rect`、`Me_get_line` 等）与结果组装（`Me_insert_circle`、`Me_insert_line`）；`halconcpp.dll` / `halcon.dll` 提供 `FitCircleContourXld`（`HXLDFitCircle` / `HXLDFitCircleAlgebraic` / `HFitCircleGeometric`）拟合内核。 |
+
+#### 图 ①：架构图（无 `easyTouch` 多态 ROI 拟合分层）
+
+```mermaid
+flowchart LR
+    HOST["merlic_creator / rte"] --> ENG["hdevenginecpp.dll"]
+    ENG --> MVT["Fit_Circle.mvtool (2 过程 / 2 xb)"]
+    MVT --> HLP["MERLICHelper.hdpl (Me_get_point/circle/rect/line + Me_insert_circle/line)"]
+    MVT --> FIT["halconcpp.dll::FitCircleContourXld (halcon.dll::HXLDFitCircle*)"]
+    FIT --> OUT["Circle + Radius_Segment_Start/End + Score"]
+```
 
 ---
 
@@ -91,6 +102,19 @@
    - `Radius_Segment_End`：起点为拟合圆圆心 `(Row_c, Col_c)`、终点为圆周上距输入**最后 1 个点 `P_{N-1}`** 最近点的线段 ROI；
    - `Score ∈ [0, 1]`：评估所有输入点相对于拟合圆的拟合贴合度（所有点严格共圆时实测为 `1.0`；存在 `+120 px` 离群点时即便 Tukey 成功忽略离群点拟合出真圆，全点集 `Score` 仍会显著下降至 `0.03`）。
 
+#### 图 ②：原理图（多态 ROI 中心抽取、标定一致性与 6 种拟合核）
+
+```mermaid
+flowchart LR
+    PTS["Points (12*N 多态 ROI 元组)"] --> CTR["抽取各图元中心 (Row, Col) + 检查标定槽位"]
+    CTR --> CAL{"全员 != 'no_calib' ?"}
+    CAL -- "是" --> WLD["世界平面坐标拟合"]
+    CAL -- "否" --> PIX["静默退回像素域拟合"]
+    WLD --> ALG["algebraic / geometric + none / huber / tukey"]
+    PIX --> ALG
+    ALG --> RAD["Circle + 首末径向投影 Radius_Segment_Start/End + Score"]
+```
+
 ---
 
 ### 2.4 内部执行流程图 (`flowchart TD`)
@@ -126,7 +150,7 @@ flowchart TD
 
 ### 3.1 `Fit_Circle.mvtool` 全部过程与同族 `Fit_Segment.mvtool` 对比
 
-提取自 `E:\Softwares\MVTec\merlic\MERLIC-26.10\tools\Fit_Circle.mvtool`（共 **2** 个过程）与 `Fit_Segment.mvtool`（共 **3** 个过程）：
+提取自 `D:\wt\MVTec\MERLIC-26.10\tools\Fit_Circle.mvtool`（共 **2** 个过程）与 `Fit_Segment.mvtool`（共 **3** 个过程）：
 
 | 工具与过程名 | `access` | 精确参数签名（`io` / `ic` → `oo` / `oc`） | 核心职责与同族差异对比 |
 | :--- | :---: | :--- | :--- |
@@ -326,3 +350,14 @@ sequenceDiagram
    - **存在潜在遮挡、反光污点或局部缺孔时首选 `geometric_tukey` 或 `algebraic_tukey`**：如实机实验所示，哪怕仅有一个螺栓孔坐标偏离（如毛刺导致 `Measure_Circle` 误锁内孔），默认的 `geometric` 也会产生十余像素的系统误差，切换至 **`geometric_tukey`**（或追求更低耗时选 **`algebraic_tukey`**，比 `geometric_tukey` 快约 `44%`）即可完整免疫极端离群点。
    - **区分 `Score` 与单圆剔除需求**：在含异常点的分度圆拟合场景下，使用 `tukey` 后若只关心内点所构成“分度圆直径/圆心位置”的精度，不要直接把全集 `Score` 当作唯一拒绝门限，应结合拟合圆半径 `Get_Circle_Properties.Radius` 或各孔到拟合圆心的实际偏差数组做二级检验。
    - **用好 `Radius_Segment_Start` / `Radius_Segment_End` 测量扇区夹角**：当由一条圆弧（按顺序提取的点列）拟合整圆时，`Radius_Segment_Start` 与 `Radius_Segment_End` 直接给出扇区起止两条半径线段，可直接接给 `Measure_Angle` / `Measure_Distance_*` 计算圆弧张角或弧长边界，无需手动再用三角函数反推投影点。
+
+---
+
+## 8. 阶段 A6 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 修正结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **`Me_*` 符号核验修复** | **`Me_get_line` / `Me_insert_line`** | 原基线第 `43` 行误写段读取/插入伪名；经 `audit_internal_procs.json` 证实不存在对应过程，已修复为真实过程名并使全仓 `UNKNOWN_ME` 清零 |
+| **异机旧路径清理** | `D:\wt\MVTec\MERLIC-26.10\tools\Fit_Circle.mvtool` | 清理 `1` 处异机 E 盘旧路径 |
+| **示例命中 / 手册 / REA** | `1 / 37`（`determine_circle_quality.mvapp`，复用 `ev_9b3386cc...`） | 与双语手册一致；`26.10.0` `release_notes.html` **`0`** 处专项提及 |
+| **`.qm` 词条与默认值** | `15` 条；`Fitting_Method` 默认 `'geometric'` | 与 `<docu>` 完全一致 |

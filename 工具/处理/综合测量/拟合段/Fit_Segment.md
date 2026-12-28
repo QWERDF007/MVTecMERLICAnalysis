@@ -38,6 +38,18 @@
 | **工具逻辑层** | `Fit_Segment.mvtool`（`9,929` B，3 过程） | 主过程 `Fit_Segment` 完成输入个数 `>= 2` 校验、多态 ROI 中心抽取与标定一致性判定；调用内部过程 **`Fit_Segment_GetEndPoints`** 执行拟合与两端点投影，最终换算 `Orientation` 与 `Score`。 |
 | **共享与算子内核层** | `MERLICHelper.hdpl`、`ToolShares.hdpl`、`halcon.dll`、`halconcpp.dll` | `MERLICHelper.hdpl` 提供点/线/圆/矩形 12 元组解析及 `Me_insert_line` 段组装；`halconcpp.dll` / `halcon.dll` 提供 `FitLineContourXld`（`HXLDFitLine`）、`ProjectionPl`、`DistancePl`、`AngleLx` 与 `GenContourPolygonXld`。 |
 
+#### 图 ①：架构图（无 `easyTouch` 正交最小二乘直线拟合分层）
+
+```mermaid
+flowchart LR
+    HOST["merlic_creator / rte"] --> ENG["hdevenginecpp.dll"]
+    ENG --> MVT["Fit_Segment.mvtool (2 public + 1 local / 3 xb)"]
+    MVT --> HLP["MERLICHelper.hdpl (Me_get_point/line + Me_insert_line)"]
+    MVT --> FIT["halconcpp.dll::FitLineContourXld (HXLDFitLine)"]
+    FIT --> PROJ["local _GetEndPoints (ProjectionPl + AngleLx)"]
+    PROJ --> OUT["Segment + Orientation + Score"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与底层核心算法原理
@@ -78,6 +90,16 @@
    - **最大特征值 $\lambda_{\max}$ 对应的单位特征向量 $\mathbf{t}$** 即为直线的**最优切向方向（主成分轴）**；
    - **最小特征值 $\lambda_{\min}$ 对应的单位特征向量 $\mathbf{n}$** 即为直线的**单位法向量**，且全局残差平方和恰好等于 $\lambda_{\min}$。
    - 该矩阵表示天然对所有平面角度完全旋转不变，彻底消除垂直线（`90°`，见第 7 节实验）斜率无穷大奇异。
+
+#### 图 ②：原理图（正交距离 SVD TLS + 二次投影极值定界）
+
+```mermaid
+flowchart LR
+    PTS["Points (12*N 任意 ROI 中心点)"] --> TLS["法向 Hesse 范式 + SVD TLS (IRLS 权重)"]
+    TLS --> M5["regression / huber / gauss / tukey / ignore_outliers"]
+    M5 --> P2["全集正交投影 -> 取极值端点 (RowProj1..ColProj2)"]
+    P2 --> ORI["方向 P_last -> P_first -> Orientation in (-180, 180]"]
+```
 
 ---
 
@@ -323,3 +345,13 @@ sequenceDiagram
    - **关注 `Orientation` 的 $180^\circ$ 点序依赖**：当上游传入顺序不固定的点集（如某帧先检出左端还是右端随机变化）时，若只需要直线的无向倾角（例如与水平夹角差），应在下游 `Evaluate_Expression` 中规整至 `[0, 180)` 或取 `min(|ang|, 180-|ang|)`，否则会遭遇 $\pm 180^\circ$ 跳变导致角度报警误触发。
    - **两点重合隐性零长漏洞防护**：若上游（如多次匹配重叠区域）可能输出两个坐标几乎相同的点，虽然满足 `|Points| == 24`（2 个 ROI），`Fit_Segment` 仍会返回 `[0; 确定]` 与 `Score = 1.0`。建议在下游检查 `Segment` 长度 `Get_Segment_Properties.Length > eps` 以拦截零长退化段。
    - **`tukey` 下不要误用 `Score` 作为拟合精度判据**：当输入存在个别离群点时，`tukey` 已经准确排除了离群点并拟合出正确线段方向，但 `Score` 依然按全集跌至 `0.01`。需区分“拟合线段本身是否正确”与“输入点云整体是否共线”。
+
+---
+
+## 8. 阶段 A6 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | `.mvtool` / 实测真值 | 官方手册 / `.qm` | 判定 |
+| :--- | :--- | :--- | :--- |
+| **`Fitting_Method` 默认值** | **`'tukey'`**（`regression`/`huber`/`tukey`/`gauss`/`ignore_outliers`） | `.qm` `13` 条完整 | 一致（手册误述 `regression` 抗离群已勘误） |
+| **示例命中 / 26.10 RN** | **`0 / 37`**（本篇已含 `15` 张构造实验图）/ **`0`** 处点名 | 手册无示例 | 一致 |
+| **导出符号核验** | `FitLineContourXld`（`5`）、`HXLDFitLine`、`ProjectionPl`（`3`）、`AngleLx`（`3`） | `<xb>` 未解密 | 全部命中 `audit_halcon_exports.json` |

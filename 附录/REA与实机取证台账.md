@@ -346,3 +346,37 @@
   - `a5_libl_default.png`（`119,975` B，`214` UIA 节点）：`Locate_In_Back_Light`，`最小/最大面积=2/500`，检出紫色十字中心，`Tool_State=[0; 确定]`，`12.51 ms`；
   - `a5_losgv_default.png`（`119,091` B，`228` UIA 节点）：`Locate_Objects_with_Similar_Gray_Values`，`Min/Max_Gray=200/255` + `Min/Max_Area=100/125000`，`Tool_State=[0; 确定]`，`0.66 ms`。
 - **限制与未知项**：全部 `11` 个 `.mvtool` 共 `75` 段过程体均为 `<xb>` 加密未解密；`5` 个 `0/37` 工具因无官方专用示例图仅以 3D 视差图实拍默认态，未实测 `easyTouch` 鼠标悬停/点击学习、标定世界坐标输出或 `Fitted_Circles` 叠加效果；`SetCursorPos` 在该会话返回 `moved=False`，改用 `ChildWindowFromPointEx` + `PostMessage(WM_LBUTTONDBLCLK)` 直投 `QTreeView` 子 viewport 稳定成功。
+
+
+---
+
+## A6 阶段 REA 证据复用索引与实机补拍台账 `[观测事实]`
+
+> 说明：全部 `10` 份测量/综合测量官方示例 `.mvapp` 与 `3` 份 HALCON DLL 导出 Evidence 均已在当前会话保留，本阶段**零重复调用 REA**；执行只读不保存 Creator 补拍（丢弃退出，`CLEANUP REMAINING=0`），补齐 `3` 个有示例节点实况与 `4` 个 `0/37` 默认态共 `7` 张新 PNG。
+
+### A6.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`10/10` 全覆盖）**：
+  - `adapt_brightness_for_measuring.mvapp`：`ev_c6157ffb472eacefc8d8306d7907d2a94c3c9747c416e05531bdd8062e2aa945`
+  - `calibrate_for_ruler_changed_distance.mvapp`：`ev_dfff0f67...`
+  - `calibrate_for_ruler_distorted.mvapp`：`ev_26192531...`
+  - `calibrate_for_ruler_simple.mvapp`：`ev_9a2cc67e...`
+  - `check_saw_angles.mvapp`：`ev_cc133a13ecdf67de93eff434feda13298b1f1dd110162ca31deafe0d137943c6`
+  - `determine_circle_quality.mvapp`：`ev_9b3386cc2c2aa5427a103a0b7f1ccbef44009002d39b8d4e6f58a7a05ea71f24`
+  - `measure_distance_between_corners.mvapp`：`ev_6987565228b8795e746db78c67b2704a8d8b90477e0d1259fe75dee3b0f8f64b`
+  - `measure_distance_segment_circle_calibrated.mvapp`：`ev_62fe969f...`
+  - `measure_distance_to_center_led.mvapp`：`ev_91597ea9495e10d66ecbccdb631745468e335315fa04eafdfa8ccc3e9d59c4d5`
+  - `observability_measure_distance_segment_circle_calibrated.mvapp`：`ev_77651663de23b74621c99b48946797873e40fa64d9816a3211bc28f793943933`
+- **`Me_*` 与 DLL 导出复核**：`audit_internal_procs.json` 证实存在 `Me_get_line`/`Me_insert_line` 而**不存在** `Me_get_segment`/`Me_insert_segment`；`audit_halcon_exports.json` 证实 `FitCircleContourXld`/`FitLineContourXld`/`EdgesSubPix`/`LinesGauss`/`MeasurePairs`/`MeasurePos`/`GenMeasureRectangle2`/`IntersectionLines`/`IntersectionLineCircle`/`DistancePl`/`DistancePp`/`ProjectionPl`/`AngleLl`/`AngleLx`/`ImagePointsToWorldPlane`/`HXLDFitCircle`/`HFitCircleGeometric`/`HXLDFitCircleAlgebraic` 均命中。
+
+### A6.2 实机截图归档与补拍（`PID=32988 / 34296 / 26956`，全部丢弃退出）
+- **保留 `5` 基线既有 `64` 张正文图**（`Fit_Circle` `13`、`Fit_Segment` `15`、`Measure_Circle` `17`、`Measure_Opposite_Edges` `6`、`Measure_Row_Spacing` `13`）。
+- **拷入既有 `p4_3_cor_s1/s2/s3.png`（`3` 张）**：`p4_3_cor_s1.png`（`281,868` B，`Measure_Oriented_Edge_Segment` `#106`，`1.98 ms`）、`p4_3_cor_s2.png`（`266,815` B，`Measure_Segment_To_Segment` `#108`，`0.75 ms`）、`p4_3_cor_s3.png`（`264,901` B，`Measure_Point_To_Point` `#110`，`0.52 ms`）。
+- **新增 `7` 张实机补拍（`CLEANUP REMAINING=0`）**：
+  - `a6_mles_live.png`（`271,752` B，`235` 节点）：`Measure_Longest_Edge_Segment` `#116`，`55.047561` / `89.336345°` / `1.99 ms`；
+  - `a6_cts_live.png`（`263,913` B，`215` 节点）：`Measure_Circle_To_Segment` `#117`，`16.091019` / `14.303785` / `0.68 ms`；
+  - `a6_mpe_live.png`（`155,060` B，`249` 节点）：`Measure_Parallel_Edges` `#8`（`LED Center`），`1.7581614` / `0.80 ms`；
+  - `a6_mlls_default.png`（`252,069` B，`228` 节点）：`Measure_Longest_Line_Segment`（`0/37`），`Tool_State=[3; ...]`，`11.21 ms`；
+  - `a6_outliers_default.png`（`252,413` B，`231` 节点）：`Measure_Outliers`（`0/37`），`Tool_State=[0; 确定]`，`0.26 ms`；
+  - `a6_stp_default.png`（`249,674` B，`212` 节点）：`Measure_Segment_To_Point`（`0/37`），`Tool_State=[0; 确定]`，`0.23 ms`；
+  - `a6_ctp_default.png`（`249,599` B，`215` 节点）：`Measure_Circle_To_Point`（`0/37`），`Tool_State=[0; 确定]`，`0.25 ms`。
+- **限制与未知项**：全部 `15` 个 `.mvtool` 共 `90` 段过程体均为 `<xb>` 加密未解密；`4` 个 `0/37` 工具仅实拍默认态/未检出态，未实测 `easyTouch` 点击学习、极端并行退化与标定相切态。
