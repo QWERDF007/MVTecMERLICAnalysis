@@ -1,11 +1,11 @@
 # `Recognize_Color`（识别颜色）逆向分析与修正版技术说明
 
 > **分析目标**：`merlic_creator.exe` 中的「识别颜色」（`Recognize_Color`）工具  
-> **工具源文件**：`Recognize_Color.mvtool`（`20,623` B，全文 `334` 行，`halcon_version="26.05.0.1"`，导出 **6** 个 `public` 过程；`<xb>` 过程体加密）  
+> **工具源文件**：`Recognize_Color.mvtool`（`20,623` B，SHA-256 `9b08f0bc66fedff0d6b4d82d4efe64a99107f85410c2d1bb7998d578f171c56f`，全文 `334` 行，`halcon_version="26.05.0.1"`，导出 **6** 个 `public` 过程；全部 `6` 段 `<xb>` 过程体加密）  
 > **官方手册**：`recognize_color.html`（中英文手册 / 快速提示）  
-> **官方示例工程**：`recognize_color_of_cables.mvapp` | `demonstrate_evaluate_expression.mvapp`  
+> **官方示例工程**：**`3 / 37`**（`recognize_color_of_cables.mvapp` | `examples/containers/rte/data/recognize_color_of_cables.mvapp` | `demonstrate_evaluate_expression.mvapp`）  
 > **关联工具文档**：[`Determine_Alignment_With_Straight_Border.md`](../../../对齐/确定与直线边缘对齐/Determine_Alignment_With_Straight_Border.md) | [`Align_Image.md`](../../../对齐/对齐图像/Align_Image.md) | [`Determine_Alignment_With_Matching.md`](../../../对齐/通过匹配确定对齐/Determine_Alignment_With_Matching.md)  
-> **交互与训练机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 C：纯区域驱动训练，无交互式 EasyTouch 鼠标钩子）
+> **交互与训练机制**：[`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)（路线 C：纯区域驱动训练，无交互式 EasyTouch 鼠标钩子） | **取证台账**：[REA与实机取证台账.md](../../../../附录/REA与实机取证台账.md)
 
 ---
 
@@ -14,7 +14,7 @@
 1. **直接观测事实**：
    - **`.mvtool` 明文接口**：`Recognize_Color.mvtool` 仅定义 **6** 个 `public` 过程（`Recognize_Color`、`Recognize_Color_Info`、`Recognize_Color_Init`、`Recognize_Color_Train`、`Recognize_Color_Train_RemoveData`、`Recognize_Color_Train_UpdateData`），**不存在 `_Save`、`_Load`、`_UpdateParams`、`access="local"` 过程或 EasyTouch 鼠标学习过程**（参见 [`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)）。
    - **默认值实测澄清**：`Recognize_Color.mvtool` `<docu>` 中声明 `Minimum_Score` 的 `<default_value>` 为 **`0.01`**（`demonstrate_evaluate_expression.mvapp` 实测亦保存为 `0.01`），而官方中英文手册正文均写成 `0.001`，属于手册文本笔误。
-   - **`.mvapp` 与 `.qm` 逆向证据**：提取两个官方 `.mvapp` 内 `merlic_program.xml`（均只保存 `<ToolTrainingData>` 与 `Recognize_Color_*/Training_Image_*.hobj`，**无 `serialized_item_*` 二进制模型文件**）；提取 `tools_zh_CN.qm` 中 `Recognize_Color` 的词条与 `Tool_State` 错误文本（如 3 通道限制、ROI 类型限制与训练约束）。
+   - **`.mvapp` 与 `.qm` 逆向证据**：提取官方 `.mvapp` 内 `merlic_program.xml`（均只保存 `<ToolTrainingData>` 与 `Recognize_Color_*/Training_Image_*.hobj`，**无 `serialized_item_*` 二进制模型文件**）；REA 归档复核复用 `recognize_color_of_cables.mvapp`（`ev_3064f2c7018da7028b83001b65278a7e1bb0baee9dfeb5f76101c941bf959a43`）与 `demonstrate_evaluate_expression.mvapp`（`ev_fe507c421914999d04e0e29cc97e26efe6ab262be539fc4cd33350eb6beeb2a5`）；`examples\containers\rte\data\recognize_color_of_cables.mvapp`（`13,369,932` B）为独立容器副本未单独打开建档。提取 `tools_zh_CN.qm` 中 `Recognize_Color` 的 **`18`** 条精确词条与 `Tool_State` 错误文本；核验 `help\release_notes\release_notes.html`（`26.10.0`）对本工具 **`0`** 处点名变更。
    - **Creator 实机行为实验**：在 `merlic_creator.exe` 中通过 `PrintWindow` + `PostMessage` 实测捕获了展开端口处理视图、训练模式视图、上游 `Detection_ROI` 动态接入、1 通道灰度图 `brake_disk_01.png` 报错（`[100; 工具要求 3 通道颜色图像。]`）、`Minimum_Score = 0.55` 选择性拒绝输出字面量 `"unknown"`，以及 `Minimum_Score = 0.0` 时黑色无色度连接器被强行判为 `"purple"`。
 2. **算法级推断**：
    - 基于过程签名、官方手册明确给出的“内部转入 YUV 色彩空间并仅在 `U`/`V` 通道训练与识别”、“搜索区内每第 3 个像素评估”、“`Noise_Augmentation_Factor` 噪声样本增强”以及双阈值判决规则，推断底层采用的是“RGB → YUV `(U, V)` 色度特征提取 + 有监督多类像素概率分类器（如 HALCON 像素分类器族中的 GMM/MLP/LUT 路线）+ 噪声样本扰动训练”，并结合 `Alignment_Data` 对搜索 ROI 进行免重采样仿射变换。
@@ -30,6 +30,18 @@
 | **宿主层** | `merlic_creator.exe` | 启动/加载时调用 `_Info()` 读取工具版本、端口组态与 `Training` 模式标记，并调用 `_Init(ToolHandle)` 初始化工具状态字典；在编辑/加载期维护左侧训练槽列表、持久化 `<ToolTrainingData>`（`Training_Image_*.hobj`、`Training_ROI`、`Color_Name`），按需调用 `_Train_UpdateData` / `_Train_RemoveData` / `_Train` 重建分类模型；在运行期注入标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger` / `Trigger_`）并把输出与 `Show_Color_Name` 标签渲染到图形窗口。 |
 | **辅助规范层** | `MERLICHelper.hdpl` | 提供 `Me_add_roi_support_*`、`Me_get_roi_regions`、`Me_set_toolstate_ok/error` 等标准 ROI 解包与状态反馈契约（参考官方开放模板 `Check_Wafer.hdpl`）。 |
 | **工具逻辑层** | `Recognize_Color.mvtool` | 负责训练数据整理与颜色模型训练（接收 `Noise_Augmentation_Factor` 扩展样本分布），并在执行期把输入 3 通道图像转至 YUV 空间，按 `Alignment_Data` 映射检索区后在 `(U, V)` 平面完成逐像素颜色分类、双阈值置信度统计及搜索区域中心输出；不负责文件序列化，也无交互式 EasyTouch 鼠标学习。 |
+
+#### 图 ①：架构图（宿主 / 引擎 / `.mvtool` / `halconcpp.dll` 分层）
+
+```mermaid
+flowchart LR
+    HOST["merlic_creator / merlic_rte"] --> ENG["hdevenginecpp.dll"]
+    ENG --> MVT["Recognize_Color.mvtool (6 过程 / 6 xb)"]
+    MVT --> HLP["tools/.internal/MERLICHelper.hdpl"]
+    MVT --> RGB["halconcpp.dll::TransFromRgb (RGB->YUV)"]
+    MVT --> CLS["halconcpp.dll 像素分类器族 (GMM/MLP/LUT 推断)"]
+    CLS --> OUT["Recognized_Color + Score + Ratio + X/Y"]
+```
 
 ---
 
@@ -122,6 +134,19 @@
   - `X = [929.0; 928.0; 930.0; ...]`, `Y = [697.0; 880.0; 1080.0; ...]`（含微小对齐偏移）；
   - 证实外部输出 **`X` 对应图像列坐标（水平向右为正）**、**`Y` 对应图像行坐标（垂直向下为正）**，二者分别取各检索 ROI/区域经 `Alignment_Data` 变换后的几何中心，与 `Recognized_Color`、`Score`、`Ratio_of_Classified_Pixels` 按**完全相同的元组下标对齐**。
 
+#### 图 ②：原理图（RGB→YUV `(U, V)` 色度剥离与双阈值判定）
+
+```mermaid
+flowchart LR
+    RGB["3 通道 RGB (byte)"] --> YUV["TransFromRgb -> Y / U / V"]
+    YUV --> DROP["丢弃明度 Y (抗光照强度波动)"]
+    YUV --> UV["(U, V) 色度平面 (中性灰坍缩于原点 0,0)"]
+    UV --> SAMP["检索区每第 3 像素采样 + 噪声增强包络"]
+    SAMP --> L1["一级门槛: 单像素分值 >= Minimum_Score"]
+    L1 --> L2["二级门槛: 有效占比 >= Minimum_Ratio_of_Classified_Pixels"]
+    L2 --> RES["主类名 + Score + Ratio (失败则输出 'unknown')"]
+```
+
 ---
 
 ## 3. `.mvtool` 全部 6 个过程签名全集
@@ -181,18 +206,18 @@
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '15px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INIT["1. _Info() + _Init(ToolHandle)<br/>声明支持 Training 模式并初始化工具句柄"]
-    TR_LOAD["2. _Train_UpdateData(Training_Image, Training_ROI, Color_Name, DataIndex)<br/>写入各颜色槽位样本"]
-    TR_RUN["3. _Train(ToolHandle, Noise_Augmentation_Factor)<br/>转 YUV 取 (U, V) + 噪声增强 -> 构建颜色分类器"]
-    CHK_IMG{"4. Recognize_Color 主执行<br/>输入 Image 是否为 3 通道彩色图?"}
-    ERR_CH["Tool_State = 100<br/>工具要求 3 通道颜色图像。"]
-    CHK_ROI{"5. 是否存在有效模型及检索区?<br/>(Detection_ROI 优先并覆盖手绘 ROI; Detection_Region 累加)"}
-    ERR_ROI["Tool_State = 1 / 警告<br/>缺少检索 ROI/区域或训练模型"]
-    ALIGN["6. 对齐与色彩转换<br/>Alignment_Data 仿射变换检索区; 图像转 YUV 提取 (U, V)"]
-    EVAL["7. 抽样分类与双阈值过滤<br/>每第3像素评估 -> Minimum_Score 与 Minimum_Ratio_of_Classified_Pixels"]
-    PASS{"是否通过双阈值?<br/>(或 Minimum_Score == 0)"}
-    OUT_OK["输出 Recognized_Color, Score, Ratio, X, Y<br/>Show_Color_Name=1 时叠加标签 -> Tool_State=[0, Ok]"]
-    OUT_UNK["Recognized_Color = 'unknown', Score = 0.0<br/>仍输出实际 Ratio, X, Y"]
+    INIT["1. _Info() + _Init(ToolHandle)\n声明支持 Training 模式并初始化工具句柄"]
+    TR_LOAD["2. _Train_UpdateData(Training_Image, Training_ROI, Color_Name, DataIndex)\n写入各颜色槽位样本"]
+    TR_RUN["3. _Train(ToolHandle, Noise_Augmentation_Factor)\n转 YUV 取 (U, V) + 噪声增强 -> 构建颜色分类器"]
+    CHK_IMG{"4. Recognize_Color 主执行\n输入 Image 是否为 3 通道彩色图?"}
+    ERR_CH["Tool_State = 100\n工具要求 3 通道颜色图像。"]
+    CHK_ROI{"5. 是否存在有效模型及检索区?\n(Detection_ROI 优先并覆盖手绘 ROI; Detection_Region 累加)"}
+    ERR_ROI["Tool_State = 1 / 警告\n缺少检索 ROI/区域或训练模型"]
+    ALIGN["6. 对齐与色彩转换\nAlignment_Data 仿射变换检索区; 图像转 YUV 提取 (U, V)"]
+    EVAL["7. 抽样分类与双阈值过滤\n每第3像素评估 -> Minimum_Score 与 Minimum_Ratio_of_Classified_Pixels"]
+    PASS{"是否通过双阈值?\n(或 Minimum_Score == 0)"}
+    OUT_OK["输出 Recognized_Color, Score, Ratio, X, Y\nShow_Color_Name=1 时叠加标签 -> Tool_State=[0, Ok]"]
+    OUT_UNK["Recognized_Color = 'unknown', Score = 0.0\n仍输出实际 Ratio, X, Y"]
 
     INIT -. "编辑/加载训练槽" .-> TR_LOAD --> TR_RUN --> CHK_IMG
     INIT --> CHK_IMG
@@ -347,7 +372,19 @@ sequenceDiagram
 
 ---
 
-## 8. 总结：工程最佳实践建议
+## 8. 阶段 A5 审核校验与工程最佳实践建议
+
+### 8.1 官方手册、`quick_info`、`.mvtool` 与 Creator UI 对账表 `[观测事实]`
+
+| 核对维度 | `.mvtool` / 实测真值 | 官方手册（`en-us`/`zh-cn`）/ `.qm` | 判定与候选导出核验 |
+| :--- | :--- | :--- | :--- |
+| **`Minimum_Score` 默认值** | **`0.01`**（`[0.0, 1.0]`） | 双语手册均写 **`0.001`** | **原厂文档笔误**（以 `.mvtool` `<docu>` 及 `demonstrate_evaluate_expression.mvapp` 实测为准） |
+| **示例工程计数** | **`3 / 37`**（含 `examples\containers\rte\data\recognize_color_of_cables.mvapp`） | 双语手册仅列 **`2`** 份（漏列容器副本） | 漏列（已在本篇显式补齐） |
+| **拒识字面量** | 中文界面实测仍输出 **`"unknown"`** | 中文说明易误读为 `"未知"` | 工程判断请比对 `'unknown'` |
+| **底层候选导出符号**（`audit_halcon_exports.json`） | `TransFromRgb`（C=`3`/C++=`4`）、`ClassifyImageClassGmm`（C++=`3`）、`ClassifyImageClassMlp`（C++=`3`）、`ClassifyImageClassLut`（C++=`3`） | `<xb>` 加密体未解密 | 存在性核验通过（**非**运行态实证；不引用不存在的 `ClassifyClassLut`） |
+| **26.10.0 发布说明** | `help\release_notes\release_notes.html` | **`0`** 处专项提及 | 无新增行为变更 |
+
+### 8.2 总结：工程最佳实践建议
 
 1. **适用与禁用边界**：适合有明显色相差别的工件（如线缆线序、汽车保险丝、色标、彩色塑料件/标签）在**光照强度不恒定**环境下的快速分类；**严禁用于黑/白/灰中性色分级或单通道灰度图**（需灰度对比请改用 `Evaluate_Regions` 或灰度特征检查工具）。
 2. **训练样本规范**：同一颜色在不同光照、角度或阴影区建议采用**同一训练槽多 ROI** 或新增训练槽同名标注，每块 ROI 内部必须仅包含单一目标颜色，切忌框选边缘高光过曝区或背景色。

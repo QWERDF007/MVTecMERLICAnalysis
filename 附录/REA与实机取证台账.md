@@ -316,3 +316,33 @@
   - `a4_aztec_default.png`（`83,411` B，`244` UIA 节点）：`Read_Aztec_Code`，默认 `Expected=1` / `Tool_State=3` / `3.26 ms`；
   - `a4_pdf417_default.png`（`83,046` B，`244` UIA 节点）：`Read_PDF417`，默认 `Expected=1` / `Tool_State=3` / `8.51 ms`。
 - **限制与未知项**：全部 `7` 个 `.mvtool` 共 `81` 段过程体均为 `<xb>` 加密未解密；`3` 个 `0/37` 工具因无随附实码示例仅实拍未检出态（`Tool_State=3`），未实测其解码成功态与 `Print_Quality_Features` 标签差异；首次 `PostMessage` 双击未触发插入，目视核验拦截后改用 `RealDblClick` 重拍成功。
+
+
+---
+
+## A5 阶段 REA 证据复用索引与 `0/37` 实机补拍台账 `[观测事实]`
+
+> 说明：全部 `8` 份检查/缺陷检测/计数/定位官方主示例 `.mvapp` 与 `3` 份 HALCON DLL 导出 Evidence 均已在当前会话保留，本阶段**零重复调用 REA**；仅对 `5` 个 `0/37` 零示例工具执行单次只读不保存 Creator 实机补拍（基于 `check_correct_filling_in_3d_height_images.mvapp`，丢弃退出，`CLEANUP REMAINING=0`）。
+
+### A5.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`8/8` 主示例全覆盖；`examples\containers\rte\data\recognize_color_of_cables.mvapp` 为独立容器副本未单独打开）**：
+  - `check_correct_filling_in_3d_height_images.mvapp`：`ev_477b9d36aac1de5ce45a724433aeb074d02c6497bd9f8adccc409594c2dd294e`
+  - `check_presence_of_fuses.mvapp`：`ev_c8a4ed9f5ed0ddfccae48312946797873e40fa64d9816a3211bc28f793943933`
+  - `check_single_switches.mvapp`：`ev_800d8136c911917ae56e0abb8e277587a6a04727d30b6fd1462d1052954c20f9`
+  - `count_defect_clusters.mvapp`：`ev_c23df612240dd1bc88490cbf5eb0c6c2f74c6ca54895500b7e999d47a8b0a594`
+  - `demonstrate_evaluate_expression.mvapp`：`ev_fe507c421914999d04e0e29cc97e26efe6ab262be539fc4cd33350eb6beeb2a5`
+  - `detect_only_scratches_with_photometric_stereo.mvapp`：`ev_2bf836c0f3e443e0196e6bd609a2d689ec5814a12ff2b9359e19a6ffe2715718`
+  - `detect_scratches_on_metal.mvapp`：`ev_7b4440190f55705fa0141f7856c7c7676818b7204399117ff2526b4735d5f237`
+  - `recognize_color_of_cables.mvapp`：`ev_3064f2c7018da7028b83001b65278a7e1bb0baee9dfeb5f76101c941bf959a43`
+- **DLL 导出符号（`audit_halcon_exports.json` 复核）**：`halcon.dll`（`ev_5e4c1251...`）、`halconcpp.dll`（`ev_e6de4b7c...`）、`halcondl.dll`（`ev_8007f38b...`）。实证 `TransFromRgb`、`LinesGauss`、`DynThreshold`、`MeanImage`、`Threshold`、`Connection`、`SelectShape`、`AreaCenter`、`SmallestCircle`、`ClosingCircle`、`DilationCircle`、`CoocFeatureImage`、`ClassifyImageClassGmm`、`ClassifyImageClassMlp`、`ClassifyImageClassLut`、`GrayFeatures`、`FitLineContourXld`、`Union1`、`AffineTransRegion`、`AffineTransContourXld`、`Intensity`、`SobelAmp`、`TopHat`、`BottomHat`、`ImagePointsToWorldPlane` 均存在。
+
+### A5.2 实机截图归档与 `0/37` 补拍（`PID=28392`，丢弃退出）
+- **保留 `Recognize_Color` 既有 `11` 张正文图**。
+- **拷入既有 `p4_*.png`（`5` 张）**：`p4_4_fus_s1.png`（`325,449` B）、`p4_2_scr_s2.png`（`336,233` B）、`p4_1_cdc_s1.png`（`262,413` B）、`p4_1_cdc2_s1.png`（`269,715` B）、`p4_6_cbl_s1.png`（`184,859` B）。
+- **新增 `0/37` 补拍（`ChildDblClick` 定位 Qt6 `QTreeView` 子 viewport 句柄，`CLEANUP REMAINING=0`）**：
+  - `a5_cosgv_default.png`（`117,278` B，`203` UIA 节点）：`Count_Objects_with_Similar_Gray_Values`，`Min/Max_Gray=200/255`，`数量=0`，`Tool_State=[0; 确定]`，`0.71 ms`；
+  - `a5_conub_default.png`（`119,244` B，`199` UIA 节点）：`Count_On_Non_Uniform_Background`，`对象属性=亮`/`近似宽度=10`，`数量=30`，`Tool_State=[0; 确定]`，`3.89 ms`；
+  - `a5_lbt_default.png`（`114,281` B，`211` UIA 节点）：`Locate_Bright_Tips`，`最小灰度值=200`，`Tool_State=[0; 确定]`，`0.59 ms`；
+  - `a5_libl_default.png`（`119,975` B，`214` UIA 节点）：`Locate_In_Back_Light`，`最小/最大面积=2/500`，检出紫色十字中心，`Tool_State=[0; 确定]`，`12.51 ms`；
+  - `a5_losgv_default.png`（`119,091` B，`228` UIA 节点）：`Locate_Objects_with_Similar_Gray_Values`，`Min/Max_Gray=200/255` + `Min/Max_Area=100/125000`，`Tool_State=[0; 确定]`，`0.66 ms`。
+- **限制与未知项**：全部 `11` 个 `.mvtool` 共 `75` 段过程体均为 `<xb>` 加密未解密；`5` 个 `0/37` 工具因无官方专用示例图仅以 3D 视差图实拍默认态，未实测 `easyTouch` 鼠标悬停/点击学习、标定世界坐标输出或 `Fitted_Circles` 叠加效果；`SetCursorPos` 在该会话返回 `moved=False`，改用 `ChildWindowFromPointEx` + `PostMessage(WM_LBUTTONDBLCLK)` 直投 `QTreeView` 子 viewport 稳定成功。
