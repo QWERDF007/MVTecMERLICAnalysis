@@ -472,3 +472,31 @@
   - `a8a_grp_default.png`（`221,602` B，`198` 节点）：`Get_Rectangle_Properties`（`0/37`），`0.23 ms`；
   - `a8a_sc_default.png`（`60,298` B，`183` 节点）：`Sort_Coordinates`（`0/37`），**同屏实证 `排序依照` vs `排序依据`**，`0.40 ms`。
 - **限制与未知项**：全部 `11` 个 `.mvtool` 共 `29` 段过程体均为 `<xb>` 加密未解密；未实测 `Determine_Data_History` `F5` 多帧滑窗与 `Reset=1`、以及 `Sort_Coordinates` 不等长数组报错态。
+
+
+---
+
+## A8b 阶段 REA 证据复用索引与实机补拍台账 `[观测事实]`
+
+> 说明：本批开始前先通过 `binary_session`（`open=false`，`evidence_records=334`）与 `get_evidence_bundle` 核验全部 `7` 条历史 Evidence ID 均在内存中保留，**零重复调用 REA**。复用阶段 8 `p8_3_ovl2_s2.png`、`p8_2_ps_s1.png` 共 `2` 张；在单次只读不保存 Creator 会话（`PID=32160`，隔离工作目录 `scratch/a8b_sandbox_cwd`，`CLEANUP REMAINING=0`）中补齐 `9` 个 `0/37` 工具默认/空输入面板 PNG，补拍前后核验安装根目录、`bin\x64-win64\`、`examples\mvapps\` 与 `a8b_sandbox_cwd\` 均**零新增 `Me_*` 文件**。
+
+### A8b.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`2/2` 全覆盖）**：
+  - `create_image_with_overlays.mvapp`：`ev_dda0bda0ad4ed0b613760c2d00a4be7524f7089361f483fdf8101499275f9dc0`
+  - `detect_only_scratches_with_photometric_stereo.mvapp`：`ev_2bf836c0f3e443e0196e6bd609a2d689ec5814a12ff2b9359e19a6ffe2715718`
+- **DLL 真值复用**：`halconcpp.dll`（`ev_e6de4b7c...`，预验 `54/56` 候选导出命中，剔除 `PhotometricStereoCalibrated` 与 `ParseFilename`）、`halcon.dll`（`ev_5e4c1251...`）、`halcondl.dll`（`ev_8007f38b...`）、`hdevenginecpp.dll`（`ev_3fc52438...`）、`merlic_creator.exe`（`ev_edecf7c2...`）。
+
+### A8b.2 实机截图归档与补拍（`PID=32160`，`CLEANUP REMAINING=0`）
+- **保留 `Delay_Execution` 既有 `10` 张正文图**。
+- **拷入阶段 8 `p8_*.png`（`2` 张）**：`p8_3_ovl2_s2.png`（`Add_Overlay_To_Image` `#9`，`6.45 ms`）、`p8_2_ps_s1.png`（`Reconstruct_Surface_With_Photometric_Stereo` `#4`，`20.06 ms`）。
+- **新增 `9` 张实机补拍（全部通过 `read_file` 目视核验）**：
+  - `a8b_tile_default.png`（`79,744` B，`215` 节点）：`Tile_Images`，实测 **`[99; 该工具需要两个输入图像。]`**，`0.17 ms`；
+  - `a8b_gei_default.png`（`82,726` B，`225` 节点）：`Get_Execution_Info`，`计数器=0`、`持续时间=0.0`、`时间=20261228_15...`，`0.40 ms`；
+  - `a8b_rrf_default.png`（`72,487` B，`192` 节点）：`Read_Region_From_File`，默认 `Me_region.hobj` 不存在仍显 `[0; 确定]`、`当前文件名称` 空，`0.19 ms`；
+  - `a8b_wrf_default.png`（`82,770` B，`216` 节点）：`Write_Region_To_File`，`创建目录=0`、区域未连、`[0; 确定]`，`0.28 ms`；
+  - `a8b_rff_default.png`（`88,667` B，`239` 节点）：`Read_From_File`，`连接=0`、`已到文件末尾=1`、`[0; 确定]`，`0.38 ms`；
+  - `a8b_wtf_default.png`（`87,968` B，`245` 节点）：`Write_To_File`，`连接=0`、`当前文件名称` 解析至 `.mvapp` 目录、`[0; 确定]`，`0.45 ms`；
+  - `a8b_witf_default.png`（`83,359` B，`233` 节点）：`Write_Image_To_File`，实测 **`[1; 没有提供有效图像。]`**，`0.25 ms`；
+  - `a8b_rfs_default.png`（`81,833` B，`232` 节点）：`Read_From_Serial_Interface`，无硬件 `连接=0`、`[0; 确定]`，`0.26 ms`；
+  - `a8b_wts_default.png`（`82,372` B，`218` 节点）：`Write_To_Serial_Interface`，无硬件 `连接=0`、`数据=65`、`[0; 确定]`，`0.32 ms`。
+- **限制与未知项**：全部 `12` 个 `.mvtool` 共 `53` 段过程体均为 `<xb>` 加密未解密；出于只读边界与无串口硬件，未执行磁盘写入（`Write_*`）或真实 COM 口建链实测，未实测 `Add_Overlay_To_Image_MouseClicked` 的 `Text_Position_Y_Out max=100` 钳位行为。

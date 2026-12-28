@@ -41,6 +41,16 @@
 | **工具逻辑层** | `Delay_Execution.mvtool`（`7,695` B，4 过程） | 1. `Delay_Execution_Init` / `Delay_Execution_UpdateParams` 接收 `ToolHandle`（与更新参数名）管理初始化与参数更新期的非阻塞门控上下文；<br>2. 主过程 `Delay_Execution(ToolHandle, Milliseconds)` 校验时间值：对 `<= 0` 安全跳过（不抛出负参数异常），对 `> 0` 按实数毫秒换算秒数阻塞当前工具执行线程。 |
 | **算子与系统内核层** | `halconcpp.dll`、`halcon.dll`、Windows 内核调度器 | `HSystem::WaitSeconds` 底层委派至 `halcon.dll` 的线程等待原语 **`HpThreadSigSecWait`**（配合 **`HCancelWait`** / **`HResetCancelWait`** 响应运行中止请求与高精度定时唤醒）。 |
 
+```mermaid
+flowchart LR
+    U["开发者 / 产线连续节拍"] --> H["merlic_creator.exe / merlic_rte.exe (Qt6 + QPC 计时)"]
+    H --> E["hdevenginecpp.dll (ev_3fc52438...)"]
+    E --> T["Delay_Execution.mvtool (7,695 B / 4 过程)"]
+    T --> C["halconcpp.dll::HSystem::WaitSeconds"]
+    C --> K["halcon.dll::HpThreadSigSecWait / HCancelWait"]
+    K --> W["Windows 内核线程调度器 (Sleep / 定时器事件)"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与底层核心原理
@@ -119,6 +129,21 @@
    - 如本次实机测试链路：`[96] 从文件获取图像` $\xrightarrow{\text{Default\_Trigger} \to \text{Trigger\_}}$ `[99] 延迟执行 (500 ms)` $\xrightarrow{\text{Default\_Trigger} \to \text{Trigger\_}}$ `[100] 评估表达式`；
    - 在下游 `[100] 评估表达式` 实测（`exp_trigger_chain_eval.png`）可见：下游工具右上角显式挂载 `延迟执行 / 默认触发器 -> 默认触发器` 控制芯片，上游采图完成后并不立即求值，而是严格等待 `Delay_Execution` 释放出 `500.45 ms` 后的 `Default_Trigger` 脉冲，才执行 `21 * 2 = 42`（自身耗时仍仅 `0.03 ms`）。
    - 该机制是视觉与 PLC/外设通讯、气缸吹气/分拣机构物理动作稳定等待（Settling Time）的标准控制手段。
+
+```mermaid
+flowchart LR
+    subgraph GATE["编辑态免阻塞门控原理"]
+        M1["加载 MVApp / 拖拽修改 Milliseconds"] --> M2["_Init / _UpdateParams 更新门控上下文"]
+        M2 --> M3["干跑跳过等待 (~0.18 - 0.31 ms)"]
+    end
+    subgraph RUN["运行态高精度阻塞原理"]
+        R1["Run Once / Continuously + 触发脉冲"] --> R2{"t_ms > 0 ?"}
+        R2 -- "否 (0 / -10)" --> R3["零等待短路 (~0.16 - 0.27 ms)"]
+        R2 -- "是 (浮点毫秒)" --> R4["t_sec = t_ms / 1000.0 (无整数截断)"]
+        R4 --> R5["可取消等待 (响应 HCancelWait 中止)"]
+        R5 --> R6["发射 Default_Trigger 解锁下游"]
+    end
+```
 
 ---
 
@@ -294,3 +319,15 @@ sequenceDiagram
    - 动态实机：10 组 `merlic_creator.exe` 实机场景实测，实证了打开豁免、`250.5 ms` 亚毫秒浮点精度、`1500 ms` 突破上限与 `-10 ms` 安全短路三大行为规律。
 2. **若需进一步追根究底（Optional Deep Dive）**：
    - 若希望精确确认 `_Init` / `_UpdateParams` 与 `Delay_Execution` 之间 `ToolHandle` 字典键名以及 `wait_seconds` 精确参数传递（或是否在宿主层额外调用 `Sleep`/`QTimer`），可在关闭 IDA 与安全允许下挂载 Frida 对 `hdevenginecpp.dll` 与 `halcon.dll!HpThreadSigSecWait` 执行一次单帧调用抓参核验。
+
+---
+
+## 8. 阶段 A8b 审核校验（五层证据链对账） `[观测事实]`
+
+| 审核维度 | 核验来源 | 核验结论 |
+| :--- | :--- | :--- |
+| **D1 身份与契约** | `Delay_Execution.mvtool`（`7,695` B，SHA-256 `5e4e6de72668d0e4ef4b0a77eb5884f7020a8ca42036e43580016c05eed61fb9`，`halcon=26.05.0.1`） | `4/4` 公开过程（主过程 / `_Info` / `_Init` / `_UpdateParams`）、`4` `<xb>` 加密体；`Milliseconds` `type=[integer\|real] sem=number def='10' mv=false mixed=optional min=0.000000 max=1000.000000` 与正文一致。 |
+| **D2 算子与原生符号** | `halconcpp.dll`（`ev_e6de4b7c...`）、`halcon.dll`（`ev_5e4c1251...`）、`merlic_creator.exe`（`ev_edecf7c2...`） | `WaitSeconds`、`HpThreadSigSecWait`、`HCancelWait`、`HResetCancelWait`、`QueryPerformanceCounter`、`QTimer` 均真实存在；内部 `<xb>` 精确调用仍标注为 `[机制级推断]`。 |
+| **D3 手册与 `quick_info`** | `Tool_reference\System\delay_execution.html`（en/zh）、`quick_info\...\delay_execution.html`、`release_notes.html` | 双语手册与 `quick_info` 语义一致；`26.10.0` 发布说明 `0` 处点名本工具。 |
+| **D4 `.qm` 与 `Tool_State`** | `tools\tools_zh_CN.qm` | `3` 词条全齐：`Delay_Execution => 延迟执行`、`Milliseconds => 毫秒`、`ToolHandle => ToolHandle`；实机 `0`/`10`/`250.5`/`500`/`1000`/`1500`/`-10` 均返回 `[0; 确定]`。 |
+| **D5–D7 贴图 / 图表 / 卫生** | `./images/*.png`、`audit_doc_compliance.ps1`、`audit_links_and_assets.ps1` | 完整保留既有 **`10` 张**正文独立铺图（`0` 表格内嵌图）；本批补齐架构图与原理图，达 **`4` 类 Mermaid 图齐全**（`0` HTML 标签）。 |
