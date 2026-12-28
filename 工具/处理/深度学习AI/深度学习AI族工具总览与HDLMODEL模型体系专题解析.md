@@ -86,3 +86,53 @@
 - **像素级语义分割（不区分同类个体）** → `Segment_Image_Pixel_Precisely`
 - **小样本参考对象旋转/缩放计数（内置训练）** → `Count_With_Deep_Learning`
 - **场景文字识别** → 见阶段 5 [Read_Text_And_Numbers_With_Deep_Learning.md](../读取/使用深度学习读取文本和数字/Read_Text_And_Numbers_With_Deep_Learning.md)
+
+
+---
+
+## 5. `tools\.internal\dl\*.hdpl` 全量明文库盘点（`6` 文件 / `223` 过程 / `0` 加密） `[观测事实]`
+
+```mermaid
+flowchart LR
+    TOOLS["T6 六工具 (.mvtool / 全部 xb 加密)"] --> HDPL["tools/.internal/dl/*.hdpl (6 文件 / 223 明文过程)"]
+    HDPL --> AP["dl_anomaly_postprocessing.hdpl\n(5 过程 / HALCON 22.05.0.1)"]
+    HDPL --> DS["dl_dataset.hdpl (40 过程)"]
+    HDPL --> EV["dl_evaluation.hdpl (38 过程)"]
+    HDPL --> PR["dl_preprocessing.hdpl (51 过程)"]
+    HDPL --> TR["dl_training.hdpl (26 过程)"]
+    HDPL --> VI["dl_visualization.hdpl (63 过程)"]
+    TOOLS --> HC["halcon.dll / halconcpp.dll / halcondl.dll"]
+    HC --> AI2["AI2 26.10: OpenVINO 21.5.5.4 / TensorRT 25.11.4.0"]
+```
+
+| 文件 | 字节大小 | SHA-256（全值） | HALCON 版本 | 过程数（明文/加密） | 与 `A3` 强关联的关键公开过程 |
+| :--- | ---: | :--- | :---: | :---: | :--- |
+| `dl_anomaly_postprocessing.hdpl` | `10,019` | `c346fa47d72ad7d245039d65189f7942e7bfd5fee095f28387fc354e0927a590` | **`22.05.0.1`** | `5` (`5/0`) | `get_dl_anomaly_postprocess_params_from_model`, `postprocess_dl_anomaly_results`, `write_dl_anomaly_postprocess_params_to_model` |
+| `dl_dataset.hdpl` | `312,649` | `6eb5dc68fb614b178dd64d65f6d806853d954b1cb46b31269de0fcccbb555236` | `26.05.0.0` | `40` (`40/0`) | `add_dl_out_of_distribution_data`, `gen_dl_samples_from_images`, `read_dl_dataset_anomaly` |
+| `dl_evaluation.hdpl` | `430,247` | `a210719218300c2c4bbc241667091e494e7e5dbb96cc70d252be2e6754f13ca0` | `26.05.0.0` | `38` (`38/0`) | `compute_dl_anomaly_thresholds`, `threshold_dl_anomaly_results`, `gen_dl_model_classification_heatmap` |
+| `dl_preprocessing.hdpl` | `348,339` | `74134e1a335dbaa6b729a0f4aa3fa8c82e9a5b1c1044a36e4ed655c28d0ac606` | `26.05.0.0` | `51` (`51/0`) | `create_dl_preprocess_param`, `create_dl_preprocess_param_from_model`, `preprocess_dl_model_anomaly` |
+| `dl_training.hdpl` | `253,712` | `a10c8da441380f8dbdc5c2aeb87ac2d9c0c2365aaa0746512a5f0091618c323c` | `26.05.0.0` | `26` (`26/0`) | `train_dl_model`, `normalize_dl_gc_anomaly_features`, `normalize_dl_gc_anomaly_scores`, `check_dl_gc_anomaly_scores_normalization` |
+| `dl_visualization.hdpl` | `679,932` | `93b91b093c39a9149f936575593e848dedf8720b938dcc45dd112f826ed24fa3` | `26.05.0.0` | `63` (`63/0`) | `apply_colorscheme_on_gray_value_image`, `dev_display_ood_score_histogram` |
+
+> **观察**：唯独 `dl_anomaly_postprocessing.hdpl` 停留在 `HALCON 22.05.0.1`（其余 `5` 份均随基线升级为 `26.05.0.0`）。
+
+---
+
+## 6. 阶段 `A3` 审核汇总：26.10 RN 修订与双语手册 / `.qm` 瑕疵矩阵 `[观测事实]`
+
+### 6.1 `help\release_notes\release_notes.html`（26.10.0）AI² 与 DL 条目
+1. **`Detect_Anomalies` 专项修复**：当 `Anomaly Region Threshold` 或 `Anomaly Score Threshold` 作为 MVApp 参数被 MERLIC RTE（如切换配方）修改后，工具此前**不执行推理**，26.10.0 已修复。
+2. **全 DL 工具通用修复**：在无法设置处理单元时此前部分情况下未置 `Tool_State` 错误码，26.10.0 已修复。
+3. **随附 AI² 接口版本**：**`OpenVINO: Revision 21.5.5.4`**、**`TensorRT: Revision 25.11.4.0`**。
+4. **已知严重问题**：使用 `TensorRT™` 加速且模型所需显存大于 GPU 可用显存时，MERLIC 可能频繁崩溃。
+
+### 6.2 `A3` 新实锤原厂文档 / `.qm` 译文 / 契约瑕疵总表
+
+| 工具 | 瑕疵位置 | 实测详情 |
+| :--- | :--- | :--- |
+| `Classify_Image` | `.mvtool` / `.mvapp` / `.qm` | 输出端口拼写错误 **`Training_Image_Heigth`**（中文显示正常） |
+| `Detect_Anomalies` | `tools_zh_CN.qm` (`37` 词条) | **`5` 处 `阙` 错字**（`异常区域阙值`、`异常区域阙值偏差`、`异常匹配度阙值`、`异常匹配度阙值异常`、`错误阙值`）；`Percentage_of_Pixels => 图像分数`；`Model_Size => 初始模型`；`Processing_Unit => 处理设备`；`Regularization_Noise => 规则噪点` |
+| `Detect_Anomalies_in_the_Global_Context` | `quick_info`（双语均错） / `.qm` / `.mvtool` | `en-us` 与 `zh-cn` `quick_info` 均错引 **`detect_anomalies_of_bottles.mvapp`**；`.qm` 残留 **`Classification of images => 图像分类`** 与 `阙` 错字；阈值范围 **`[0.0, 5.0]`**；残留冗余过程 `select_k_top_results` |
+| `Find_Objects` | 双语手册 vs `.mvtool` | 手册写 `Overlap_of_Different_Classes` 默认 **`1`**（中文 `Overlap_of_Same_Classes` 写 **`0.5`**），而 `.mvtool` 与示例实为 **`0.2` / `0.3`** |
+| `Segment_Image_Pixel_Precisely` | `quick_info/en-us` / `<docu>` | `en-us` 标题写作 **`Segment Image pixel-precise`**；`_CreatePreprocessParam` `<docu>` 枚举带字面单引号（`'none'` / `'full_domain'`） |
+| `Count_With_Deep_Learning` | `zh-cn` 手册 / XML / `.qm` | 手册 `Minimum_Score` 复制粘连错句 **`“查看是否在所有图像中正确发现了对象的存在状态”`**；示例 XML `Score` 标 `semType="invalid"`；`Processing_Unit` 译 **`处理单元`**（3 种译法并存：`处理单位` / `处理设备` / `处理单元`） |

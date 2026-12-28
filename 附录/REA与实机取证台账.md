@@ -247,3 +247,43 @@
 - **`hdevenginecpp.dll`**（复用阶段 1 `ev_3fc5243815493b7571e9a5f041ba7771cffc620ba246da189d3eb57af3a867c9`）：确认存在 **`ord=806 addr=0x18002b990 ?Execute@HDevProcedureCall@HDevEngineCpp@@QEAAXXZ`**，闭环消除 `Determine_Alignment_With_Straight_Border.md` 中 `Execute` 在 `halconcpp.dll` 扫描时的未命中告警。
 - **`halconcpp.dll`**（复用阶段 2 `ev_e6de4b7c7604209c0d7c97c760c0635a533b2e1181830d45bbd074cdbc1a2f4b`）：确认对齐与匹配核心算子导出符号存在。
 - **限制与未知项**：`inspect_artifact` 仅盘点 ZIP 中央目录条目与内容哈希，不执行工程或解析加密 `.mvtool` 过程体；`examples\containers\rte\data\recognize_color_of_cables.mvapp`（`13,369,932` B）为独立副本，未单独打开建档。
+
+
+---
+
+## A3 阶段 REA 证据复用索引与 `tools\.internal\dl\` 核验台账 `[观测事实]`
+
+> 说明：执行 `A3` 前通过 `binary_session`（`open=False`）与 `get_evidence_bundle`（`total_retained_records=334`）确认全部 `7` 个 DL/HALCON DLL 导出证据与 `6` 份常规示例 `.mvapp` 归档证据均已保留，本阶段**零重复调用 REA**；延续既批策略，`classify_and_inspect_wood.mvapp`（`101,221,193` B）与 `detect_anomalies_of_bottles.mvapp`（`109,460,602` B）跳过全包遍历，复用流式解码结果。
+
+### A3.1 复用既有 REA Evidence ID 索引
+
+| 类别 | 目标文件 | 复用 Evidence ID（完整） | 本批核验用途 |
+| :--- | :--- | :--- | :--- |
+| DLL 导出 | `halcon.dll` | `ev_5e4c12518f1d0e18a7d4761c35a27605885e6fe12b4032bd6536c53992150ace` | 确认 `HHandleTypeDLModelRef`、`HHandleTypeDLModelCountingRef`、`HHandleTypeDLModelOcrRef`、`HIODLMODEL_MAGIC_BYTES`、`HIODLMODELOCR_MAGIC_BYTES`、`HDLModuleIsLoadedCheck`、`HDLModuleSetSymbol` |
+| DLL 导出 | `halconcpp.dll` | `ev_e6de4b7c7604209c0d7c97c760c0635a533b2e1181830d45bbd074cdbc1a2f4b` | 确认 `HDlModel::{ReadDlModel,WriteDlModel,ApplyDlModel,GetDlModelParam,SetDlModelParam,OptimizeDlModelForInference,TrainDlModelAnomalyDataset}` 与 `HDlModelCounting::{Create,Prepare,Apply,Read,Write,Get,Set}DeepCountingModel*`、`HDlDevice::QueryAvailableDlDevices`（同时证实不存在 `SerializeDeepCountingModel`/`DeserializeDeepCountingModel` 同名导出） |
+| DLL 导出 | `halcondl.dll` | `ev_8007f38b981b1056275b2e6e18c561829ac96dade3ae46690a86fa05a89c58f6` | `HDLModuleGetSymbol`、`NvOptimusEnablementCuda` |
+| DLL 导出 | `hAI2ibOpenVINOLoader.dll` | `ev_4b7cfb723fddc39730f3d8b246f9415f1b7ce0228552b0e938604e61bc4b6042` | AI² OpenVINO `21.5.5.4` 延迟加载器 |
+| DLL 导出 | `hAI2OpenVINO.dll` | `ev_c40f38e46c90695588d5ef343131d5e0c3681a6855329a931b91e93d322d278c` | AI² OpenVINO 适配层 |
+| DLL 导出 | `hAI2ibTensorRT.dll` | `ev_f348e50e62ce72131da9ca814d1a38a164f3ec8f6a5eecf1b5cc04a9d80c042f` | AI² TensorRT `25.11.4.0` 插件 |
+| DLL 导出 | `hdevenginecpp.dll` | `ev_3fc5243815493b7571e9a5f041ba7771cffc620ba246da189d3eb57af3a867c9` | HDevelop 过程调度桥接层 |
+| `.mvapp` 归档 | `classify_pills.mvapp` | `ev_5b1492e6a9642e2f51ce7f1a4979d2069662b0ab51a0c17a667bca72252d5e35` | `Classify_Image` 示例（`5→5` 节点） |
+| `.mvapp` 归档 | `detect_anomalies_of_bottles_in_the_global_context.mvapp` | `ev_f8f0219728c230507362c48e343a7eb8e15dc5cc19ee44156bd5e0fa99c773ea` | `Detect_Anomalies_in_the_Global_Context` 示例（`Tool_State=99`） |
+| `.mvapp` 归档 | `find_and_count_screw_types.mvapp` | `ev_bae7298a5e6de8a774195c3ec7fdc75811f8c237909598d91555213c1482429f` | `Find_Objects` 定向检测示例 |
+| `.mvapp` 归档 | `segment_pills_by_shape.mvapp` | `ev_88d00818f93df3876df990a30d0ebeafb0cbdbac1968e398acab45397ddf8ac2` | `Find_Objects` 实例分割示例 |
+| `.mvapp` 归档 | `segment_pill_defects.mvapp` | `ev_b4d98d4de897cce51943c7d2493851a3348aeb752de9a516f7c3c04d8241497d` | `Segment_Image_Pixel_Precisely` 示例 |
+| `.mvapp` 归档 | `count_bottles_with_deep_learning.mvapp` | `ev_4b6e199838d5ac68dd5fe37336594fb349d8a9a21597d37d0bc6280e604424f5` | `Count_With_Deep_Learning` 双 `HDLCOUNT` 示例 |
+
+### A3.2 `tools\.internal\dl\*.hdpl` 全量 SHA-256 核验（`6` 文件 / `223` 明文过程 / `0` 加密）
+
+| 文件 | 大小（B） | SHA-256 | HALCON | 过程数 |
+| :--- | ---: | :--- | :---: | :---: |
+| `dl_anomaly_postprocessing.hdpl` | `10,019` | `c346fa47d72ad7d245039d65189f7942e7bfd5fee095f28387fc354e0927a590` | `22.05.0.1` | `5` |
+| `dl_dataset.hdpl` | `312,649` | `6eb5dc68fb614b178dd64d65f6d806853d954b1cb46b31269de0fcccbb555236` | `26.05.0.0` | `40` |
+| `dl_evaluation.hdpl` | `430,247` | `a210719218300c2c4bbc241667091e494e7e5dbb96cc70d252be2e6754f13ca0` | `26.05.0.0` | `38` |
+| `dl_preprocessing.hdpl` | `348,339` | `74134e1a335dbaa6b729a0f4aa3fa8c82e9a5b1c1044a36e4ed655c28d0ac606` | `26.05.0.0` | `51` |
+| `dl_training.hdpl` | `253,712` | `a10c8da441380f8dbdc5c2aeb87ac2d9c0c2365aaa0746512a5f0091618c323c` | `26.05.0.0` | `26` |
+| `dl_visualization.hdpl` | `679,932` | `93b91b093c39a9149f936575593e848dedf8720b938dcc45dd112f826ed24fa3` | `26.05.0.0` | `63` |
+
+### A3.3 实机截图归档核验（`6` 张正文铺图，零冗余 GUI 启动）
+- 已目视核验并拷入各工具 `./images/`：`p6_1_cls_s1.png`（`451,812` B）、`p6_6_da_s3.png`（`319,070` B）、`p6_2_gc_s1.png`（`232,839` B）、`p6_3_scr_s1.png`（`709,165` B）、`p6_4_seg_s1.png`（`344,537` B）、`p6_5_cdl_s1.png`（`224,389` B）。明确排除 `p6_6_da_s1.png`（上游 `Determine_Alignment_With_Matching`）与 `p6_6_da_s2.png`（上游 `Align_Image`）。
+- **限制与未知项**：`6` 个 `.mvtool` 全部 `43` 段过程体均为 `<xb>` 加密未解密；PE 导出存在性不证明运行时必然调用；未在本机实测 AI² `TensorRT(TM)` / `OpenVINO(TM)` 推理、OOD 扩展分类器、`_MouseMoved` 悬停浮窗、`segment_pills_by_shape.mvapp` 实机界面与工具内重新训练流程。
