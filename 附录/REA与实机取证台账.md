@@ -380,3 +380,33 @@
   - `a6_stp_default.png`（`249,674` B，`212` 节点）：`Measure_Segment_To_Point`（`0/37`），`Tool_State=[0; 确定]`，`0.23 ms`；
   - `a6_ctp_default.png`（`249,599` B，`215` 节点）：`Measure_Circle_To_Point`（`0/37`），`Tool_State=[0; 确定]`，`0.25 ms`。
 - **限制与未知项**：全部 `15` 个 `.mvtool` 共 `90` 段过程体均为 `<xb>` 加密未解密；`4` 个 `0/37` 工具仅实拍默认态/未检出态，未实测 `easyTouch` 点击学习、极端并行退化与标定相切态。
+
+
+
+---
+
+## A7a 阶段 REA 证据复用索引与实机补拍台账 `[观测事实]`
+
+> 说明：全部 `4` 份预处理相关 `.mvapp` 与 `3` 份 HALCON DLL 导出 Evidence 均已在当前会话保留，本阶段**零重复调用 REA**；复用阶段 8 `p8_*.png` `5` 张，执行 `2` 次只读不保存 Creator 会话（`PID=28756 / 29036`，丢弃退出，`CLEANUP REMAINING=0`）补齐 `Zoom_Image` 与 `6` 个 `0/37` 工具共 `7` 张新 PNG。
+
+### A7a.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`4/4` 全覆盖；`classify_pills.mvapp` 仅作 RGB 彩图实机载体）**：
+  - `check_correct_filling_in_3d_height_images.mvapp`：`ev_477b9d36aac1de5ce5a724433aeb074d02c6497bd9f8adccc409594c2dd294e`
+  - `read_text_in_3d_height_images.mvapp`：`ev_02b69a4f54d64fe9283ba74cd1b8f08f9c05c7c193959ff987485c21f0874675`
+  - `adapt_brightness_for_measuring.mvapp`：`ev_c6157ffb472eacefc8d8306d7907d2a94c3c9747c416e05531bdd8062e2aa945`
+  - `count_frozen_dough_with_training.mvapp`：`ev_3481831cee1ed8bbb3e601af340adc6a61b9fd2c684e5a20134b749009cd755b`
+  - （实机载体）`classify_pills.mvapp`：`ev_5b1492e6a9642e2f51ce7f1a4979d2069662b0ab51a0c17a667bca72252d5e35`
+- **DLL 与 `.hdpl` 真值复用**：`halcon.dll`（`ev_5e4c1251...`，`HCropImageDomain`）、`halconcpp.dll`（`ev_e6de4b7c...`，`CropRectangle2`/`DisparityImageToXyz`/`Decompose3`/`InvertImage`/`TransFromRgb`/`Rgb1ToGray`/`MirrorImage`/`ZoomImageSize`/`ZoomImageFactor`/`RotateImage`/`FitSurfaceFirstOrder`/`FitSurfaceSecondOrder`/`GenImageSurfaceFirstOrder`/`GenImageSurfaceSecondOrder`/`SubImage`/`ScaleImage`/`MinMaxGray`/`GrayHisto`/`HistoToThresh`）、`halcondl.dll`（`ev_8007f38b...`）、`MERLICHelper.hdpl`（`audit_internal_procs.json`，SHA-256 `6a54e5d0...`，`Me_allow_only_one_roi`）。
+
+### A7a.2 实机截图归档与补拍（`PID=28756 / 29036`，`CLEANUP REMAINING=0`）
+- **保留 `Crop_Image` 既有 `22` 张正文图**。
+- **拷入阶段 8 `p8_*.png`（`5` 张）**：`p8_1_3d_s1.png`（`101,650` B，`Convert_Disparity_To_Height_Image`，`3.72 ms`）、`p8_1_3d_s3.png`（`151,488` B，`Remove_Outlier_Pixels`，`49.38 ms`）、`p8_1_3d_s4.png`（`132,039` B，`Level_Surface`，`0.98 ms`）、`p8_1_3d_s5.png`（`156,395` B，`Scale_Gray_Range_To_8_Bit`，`0.73 ms`）、`p8_4_ab_s1.png`（`317,709` B，`Rotate_Image`，`3.04 ms`）。
+- **新增 `7` 张实机补拍（全部通过 `read_file` 目视核验）**：
+  - `a7a_zoom_live.png`（`407,845` B，`215` 节点）：`Zoom_Image` `#2`（`count_frozen_dough_with_training.mvapp`），`缩放系数=0.5`，**透传 RGB**，`2.52 ms`；
+  - `a7a_gcc_live.png`（`221,613` B，`180` 节点）：`Get_Color_Channels`（`0/37`），默认显示蓝通道，`0.22 ms`；
+  - `a7a_tcs_live.png`（`211,086` B，`211` 节点）：`Transform_Color_Space`（`0/37`），默认 `hsi` 显示色调通道，`0.67 ms`；
+  - `a7a_ttg_live.png`（`198,443` B，`171` 节点）：`Transform_To_Grayscale_Image`（`0/37`），`0.55 ms`；
+  - `a7a_igv_live.png`（`423,951` B，`168` 节点）：`Invert_Gray_Values`（`0/37`），**实证 `<docu> mc=false` 下仍逐通道反相 RGB 彩图**，`0.57 ms`；
+  - `a7a_mirror_live.png`（`428,509` B，`191` 节点）：`Mirror_Image`（`0/37`），默认 `水平` 上下翻转，**实证透传 RGB**，`0.50 ms`；
+  - `a7a_resize_live.png`（`420,582` B，`232` 节点）：`Resize_Image`（`0/37`），默认 `512×512`/`常数`，保留 RGB，`2.38 ms`。
+- **限制与未知项**：全部 `13` 个 `.mvtool` 共 `50` 段过程体均为 `<xb>` 加密未解密；未实测 `Curvature Compensation`、`Automatic Suppression of Outliers`（非 Fast）、`diagonal` 镜像在非方图上的表现以及非 8 位浮点图在 `Invert_Gray_Values`/`Get_Color_Channels` 中的真实输出类型。

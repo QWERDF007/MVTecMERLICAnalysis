@@ -35,7 +35,7 @@
 | :--- | ---: | :--- | :--- |
 | `Crop_Image.mvtool` | 7,622 | `94699C11F3B7EAF06F2F5BC81BE09DB135FE3FA3009FCD42AFEFB44190A35C23` | `file_version="1.2"`，`halcon_version="26.05.0.1"`，含 3 个公开过程 |
 | `merlic_creator.exe` | 79,586,168 | `FA753A1EF77BD31441D1F3133A26F444C58DDCD4BA3D427C6A490DA845344B77` | Qt6 + HDevEngine 宿主；57 个导入 DLL；启用 `dynamic_base`、`high_entropy_va`、`nx_compat`、`cfg_instrumented`、`authenticode_present`、`debug_record_present` |
-| `hdevenginecpp.dll` | 26,530,168 | `7092D0098DD00472B98F77A3FD4C00609483D374EB5AC3DABD4D83` | 1,045 个导出符号；负责解密并执行 `.mvtool` / `.hdpl` 内 `<xb>` 加密过程 |
+| `hdevenginecpp.dll` | 26,530,168 | `7092D0098DD00472B39B6EEF12B98F77A3FD4C00609483D374EB5AC3DABD4D83` | 1,045 个导出符号；负责解密并执行 `.mvtool` / `.hdpl` 内 `<xb>` 加密过程 |
 | `halconcpp.dll` | 6,488,952 | `12B39600F5449B17A95DDDDD7A895801B6ED61886CE0E529D1D38A49BB36A4A6` | 13,824 个导出符号；提供 `HalconCpp::CropRectangle2`、`CropRectangle1`、`CropPart`、`AffineTransImage`、`HHomMat2D` 等 C++ 接口 |
 | `halcon.dll` | 73,696,632 | `91678330DC0862EF23352C0CA2BEE4B88B2582A0AA323C2F2355056E7EB26C61` | 7,344 个导出符号；包含底层 C 引擎函数 `HCropImageDomain`、`HBuildCropZoomTrafo`、`HGetQuadCropBox`、`HXLDCropCont` |
 
@@ -49,7 +49,18 @@
 | `halconcpp.dll` | `CropRectangle1` / `CropPart` | 轴平行整数裁剪候选，但**实测被否定**：`paraxial_rect` 半像素中心坐标会触发双线性插值（`240/20` 条纹平滑为 `130`），且局部越界会保持原目标尺寸并补 `0` |
 | `halconcpp.dll` | `HomMat2dToAffinePar` / `HHomMat2D` | `Alignment_Data` 6 参数仿射矩阵解析与 ROI 几何变换 |
 | `halconcpp.dll` | `AffineTransImage` / `AffineTransImageSize` / `RotateImage` | 未用于整图预对齐后裁剪（实测先变换 ROI 几何中心再减去 `-0.5` 偏移，且仅执行一次重采样） |
-| `halcon.dll` | `HBuildCropZoomTrafo` / `HCropImageDomain` / `HGetQuadCropBox` | HALCON 内部裁剪与域构建底层例程 |
+| `halcon.dll` | `HBuildCropZoomTrafo` / `HCropImageDomain` / `HGetQuadCropBox` / `HXLDCropCont` | HALCON 内部裁剪与域构建底层例程 |
+
+#### 图 ①：宿主、脚本引擎与裁剪算子分层架构图
+
+```mermaid
+flowchart LR
+    UI["merlic_creator.exe / merlic_rte.exe (Qt6 + ROI 画布)"] --> HDev["hdevenginecpp.dll (HDevEngine 宿主)"]
+    HDev --> MV["Crop_Image.mvtool (3 个加密过程)"]
+    MV --> Helper["MERLICHelper.hdpl (Me_allow_only_one_roi)"]
+    MV --> HCpp["halconcpp.dll (CropRectangle2 / HHomMat2D)"]
+    HCpp --> HC["halcon.dll (HCropImageDomain 底层引擎)"]
+```
 
 ---
 
@@ -67,6 +78,18 @@
 ![空 ROI 默认输出属性透传完整图像](images/crop_empty_roi_props.png)
 
 ### 2.2 精确几何映射公式与 16 组像素级矩阵验证
+
+#### 图 ②：旋转矩形 + `Alignment_Data` 单次双线性摆正裁剪原理图
+
+```mermaid
+flowchart LR
+    InROI["输入 ROI (Row, Col, Phi, W, H)"] --> AlignCheck{"Alignment_Data (6 元 HomMat2D)"}
+    AlignCheck -- "有效" --> Affine["中心仿射变换 + 角度叠加 (+alpha) + 尺度 (Sx*W, Sy*H)"]
+    AlignCheck -- "空 / 非法" --> Keep["保持原 (Row, Col, Phi, W, H)"]
+    Affine --> Sample["单次逆向双线性重采样 (对齐至水平轴, 越界填 0)"]
+    Keep --> Sample
+    Sample --> OutImg["输出 Cropped_Image (round(W') x round(H'), 透传通道与像素类型)"]
+```
 
 为彻底拆解 `Crop_Image` 的坐标锚点、尺寸取整规则、旋转方向（`+Phi` 含义）、`Alignment_Data` 作用阶段以及插值内核，我们在合成的 800×600 测试图（含 1 像素角点标定、0.5 像素检测条纹 `240/20`、30° 斜边界与非对称 L 形标记）上执行了受控实验，并提取无损 TIFF 输出用 Python (`scipy.ndimage.map_coordinates`) 逐像素验证。
 
@@ -318,3 +341,14 @@ sequenceDiagram
 | 轴平行整数裁剪后图像突然变模糊（对比度下降） | 输入 `Row` 或 `Col` 来自浮点计算（如 `.5` 坐标），即使 $\phi=0$ 也会触发双线性插值 | 对轴平行像素级硬裁剪需求，将中心坐标对齐至整数，且保持偶数尺寸与整像素起始位置对齐 |
 | 裁剪后下游 3D 高度阈值工具报错或全黑，怀疑被转成了 8 位 `byte` | 并非转换问题（实测保留 `real`）；多半是 ROI 局部越界区域被 `Crop_Image` 填为 `0.0`，干扰了最小灰度或背景统计 | 检查是否启用了 ROI 边界约束，或在下游 `Remove_Outlier_Pixels` 设置合理的最小阈值屏蔽越界补零区 |
 | 传入倾斜物体与 `Alignment_Data` 后，输出区域边缘出现大片纯黑三角 | 跟随旋转后的 ROI 有一角超出原图画幅边界 | 在采样视场或前序工位留足余量，或检查 `Alignment_Data` 是否异常（需满 6 元且与工具坐标系一致） |
+
+---
+
+## 8. 阶段 A7a 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 修正结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **`hdevenginecpp.dll` SHA-256** | `7092D0098DD00472B39B6EEF12B98F77A3FD4C00609483D374EB5AC3DABD4D83` | 复核完整 `64` 位 SHA-256，与 `REA与实机取证台账.md` 一致 |
+| **`.mvtool` 契约与 `.qm`** | `7,622` B / `3` 过程 / `halcon="26.05.0.1"` / `6` `.qm` 词条 | `Cropped_Image` `<docu>` 仅列 `byte`，实测透传 `real` 与 RGB 3 通道 |
+| **示例命中与双语手册勘误** | **`1 / 37`**（`check_correct_filling_in_3d_height_images.mvapp`，`#32`） | `en-us` 与 `zh-cn` 手册均错拼为 `check_correct_filling_on_3d_height_images.mvapp`（`in` → `on`） |
+| **REA 复用与 26.10 RN** | 复用 `ev_477b9d36aac1de5ce5a724433aeb074d02c6497bd9f8adccc409594c2dd294e` | `26.10.0` `release_notes.html` **`0`** 处点名；补齐图 ① 架构图与图 ② 原理图达 `4` 类 Mermaid 图 |
