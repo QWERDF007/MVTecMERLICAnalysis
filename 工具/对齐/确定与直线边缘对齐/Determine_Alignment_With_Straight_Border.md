@@ -33,6 +33,17 @@
 | **工具逻辑层** | `Determine_Alignment_With_Straight_Border.mvtool` | 定义全部 12 个 HDevelop 过程接口、easyTouch 交互计算、训练数据序列化与运行期对齐解算。 |
 | **共享与算子内核层** | `ToolShares.hdpl`、`MERLICHelper.hdpl`、`halcon.dll` | 提供跨工具复用的边缘学习/测量封装（如 `MeShares_EdgesLearnComplete`、`MeShares_DoMeasureFullWithCalib`）、12 元 ROI 元组解析（`Me_get_rect` / `Me_insert_line` 等）及底层 HALCON 视觉算子执行。 |
 
+#### 图 ①：架构图（双层序列化持久化与 `hdevenginecpp.dll` 执行入口）
+
+```mermaid
+flowchart LR
+    DISK[".mvapp: Training_Image_3.hobj\n+ serialized_item_0 (552 B) & 1 (541 B)"] -->|"_Load / _Save"| MVT["Determine_Alignment_With_Straight_Border.mvtool (12 过程)"]
+    HOST["merlic_creator.exe\n(HDevProcedureCall::Execute ord 806)"] --> MVT
+    MVT --> SH["ToolShares.hdpl + MERLICHelper.hdpl"]
+    SH --> HAL["halconcpp.dll (Metrology / FitLineContourXld / VectorAngleToRigid)"]
+    HAL --> OUT["Alignment_Data + Found_Segment + Used_Edges"]
+```
+
 ---
 
 ## 2. 功能定位与两阶段原理
@@ -109,6 +120,17 @@
      - **整图对齐**：只有下游连接 [`Align_Image`](../对齐图像/Align_Image.md) 时，才会按 `Alignment_Data` 对整张图像执行重采样校正。
 
 ### 2.4 直边检测原理与二维刚体变换矩阵计算方法
+
+#### 图 ②：原理图（正交双直边拟合与刚体变换解算）
+
+```mermaid
+flowchart LR
+    R0["Search_ROI[0] (参考直边 0)"] --> E0["一维卡尺 / 边缘拟合 -> Found_Segment[0]"]
+    R1["Search_ROI[1] (建议正交直边 1)"] --> E1["一维卡尺 / 边缘拟合 -> Found_Segment[1]"]
+    E0 --> RIG["最小二乘 / VectorAngleToRigid 刚体解算"]
+    E1 --> RIG
+    RIG --> OUT["Alignment_Data (hom_mat2d: Tx, Ty, Rotation)"]
+```
 
 > 说明：本节严格基于 `ToolShares.hdpl` 明文过程签名、5 个官方 `.mvapp` 几何残差反演、`merlic_creator.exe` 实机测试以及 **Frida 运行态对 `halcon.dll!HLICallProcedure` 与内部原生函数的实时跟踪解码**（除尚未在训练态动态触发的 EasyTouch 选边过程仍标注为推断外，运行期核心 HALCON 算子链与入参均为**直接观测事实**）。
 
@@ -489,3 +511,16 @@ sequenceDiagram
 > 1. **收紧 `Search_ROI` 与训练门限**：搜索框宽度只留实际允许公差（避免过大框吞入内部丝印、倒角或异料边界）；在边缘清晰时将 `Minimum_Edge_Completeness_Train` 由默认 `0.4` 适当提高到 `0.7–0.85`。
 > 2. **在下游增加几何自检节点**：展开隐藏输出 `Found_Segment` 与 `Reference_Segment`，接出至 `评估表达式`（`Evaluate_Expression`）或对齐残差校验工具，监控两直边夹角变化量 $|\Delta\alpha|$ 是否接近 `0°` 以及变换后点线残差是否超限（超出即判定混料或异常变形）。
 > 3. **存在同框相似异形件混料风险时切换匹配路线**：改用或串联 [`Determine_Alignment_With_Matching`](../通过匹配确定对齐/Determine_Alignment_With_Matching.md)，依靠全局轮廓/纹理匹配分数拦截错料。
+
+---
+
+## 8. 阶段 `A2` 审核校验与双语手册 / `quick_info` / QM / 26.10 RN 对账 `[观测事实]`
+
+| 核对维度 | 实测结论 |
+| :--- | :--- |
+| **`.mvtool` 真值校验** | `34,604` B，SHA-256 `fb79abd345fc22851c530eae89b6fc49ee284cb58b05fe0cdb8617f3ce512bca`，`halcon_version="26.05.0.1"`，`12` 过程 / `7` 主端口（`<docu>` `7/7` 完整） |
+| **`HDevProcedureCall::Execute` 导出复核** | **已核验**：`audit_halcon_symbols.ps1` 此前仅查 `halconcpp.dll` 而提示未命中；本批直接在既有 REA `hdevenginecpp.dll`（`ev_3fc52438...`）确认存在 **`ord=806 addr=0x18002b990 ?Execute@HDevProcedureCall@HDevEngineCpp@@QEAAXXZ`** |
+| **REA 补采与 `_Load`/`_Save` 机制实证** | 补采 `recognize_color_of_cables.mvapp`（`ev_3064f2c7...`，`10` 唯一节点 / `14` 条目），确认 `Determine_Alignment_With_Straight_Border_1/` 除 `Training_Image_3.hobj`（`15.05 MB`）外，**额外持久化 `serialized_item_0`（`552` B）与 `serialized_item_1`（`541` B）**，正是本工具拥有 `_Load`/`_Save` 而 4 个匹配工具没有的直接证据 |
+| **中文手册漏列与拼写瑕疵** | `zh-cn` 手册仅列 `5` 份示例（漏列 `observability_*.mvapp` 与 `containers\rte\data\recognize_color_of_cables.mvapp`，实为 **`7/37`**），且误拼 `check_correct_filling_on_3d_height_images.mvapp`（实为 `in`） |
+| **`quick_info` & `tools_zh_CN.qm`（`17` 词条）** | `quick_info` 一致建议“至少两条不同方向边缘段”；`.qm` 文案准确（`Found_Segment`=`已发现段`、`Reference_Segment`=`参考段`） |
+| **26.10 `release_notes.html`** | `0` 处直接提及 |

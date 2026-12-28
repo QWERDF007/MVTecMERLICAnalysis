@@ -31,6 +31,17 @@
 | **工具封装层** | `Count_With_Matching.mvtool` | 提供 9 个标准接口：把 `Alignment_Data` 刚体映射作用于 `Search_ROI`，并将多实例搜索上限 `Maximum_Number_Of_Objects`（`0..200`，默认 `50`）与 `Maximum_Overlap` 传入共享内核，输出 `Number`、`Score[]`、`Model_Edges` 与 `Orientation_Arrow`。 |
 | **共享匹配内核层** | `ToolShares.hdpl` | 与 `通过匹配确定对齐`、`通过匹配定位` 共用 7 个 `MeShares_Matching*` 过程（`EstimateROI`、`MClicked`、`UpdateTrainData`、`RemoveTrainData`、`TrainHelper`、`FindModel`、`ClearModel`），详见 [`EasyTouch 交互与渲染机制深度解析`](../../../../通用/EasyTouch交互与渲染机制深度解析.md)。 |
 
+#### 图 ①：架构图（`ToolShares` 共享内核与无序列化计数架构）
+
+```mermaid
+flowchart LR
+    DISK[".mvapp: Training_Image_5.hobj\n(无 serialized_item)"] -->|"_Train 实时重建"| MVT["Count_With_Matching.mvtool (9 过程)"]
+    UP["Image + Search_ROI + Alignment_Data"] --> MVT
+    MVT --> TS["ToolShares.hdpl (7 个 MeShares_Matching* 过程)"]
+    TS --> HAL["halconcpp.dll (Shape / NCC)"]
+    HAL --> OUT["Number + Score[] + Model_Edges + Orientation_Arrow"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与匹配计数数学原理
@@ -73,6 +84,16 @@
 ---
 
 ### 2.3 底层匹配原理、`Maximum_Overlap` 抑制与参数耦合数学说明
+
+#### 图 ②：原理图（得分降序、NMS 重叠抑制与 `MaxObj` 截断）
+
+```mermaid
+flowchart LR
+    CAND["金字塔候选匹配列表\n(Score >= Minimum_Score 0.1..1.0)"] --> SORT["按 Score 降序排列"]
+    SORT --> NMS["重叠抑制 NMS:\n交集/min(Area) <= Maximum_Overlap (默认 50%)"]
+    NMS --> CAP["截断前 Maximum_Number_Of_Objects\n(默认 50, 范围 0..200; 0=不限)"]
+    CAP --> OUT["输出 Number (0 时触发 Tool_State=3) + Score[]"]
+```
 
 1. **两种训练模式本质**（完整推导见 [`匹配族工具关联与算法原理深度解析.md`](../../../匹配族工具关联与算法原理深度解析.md)）：
    - **`shape-based`（基于形状）**：提取高对比度边缘（梯度 $\ge \text{Model\_Edge\_Contrast\_Train}$ 且连通长度 $\ge \text{Minimum\_Edge\_Length\_Train}$）并构建多尺度金字塔模板；支持 `Deformation_Tolerance`（`[0, 10]` px，底层对应 HALCON `find_shape_model` 的 `max_deformation` 亚像素局部形变拟合）与 4 种极性模式（`use_polarity`、`ignore_global_polarity`、`ignore_local_polarity`、`ignore_color_polarity`）。
@@ -223,3 +244,15 @@ sequenceDiagram
 | **收紧 `Minimum_Score`**（图 5） | `MinScore = 0.86`（其余同图 2） | **`Number = 1`**, `Score = 1.0`, **`3.516 ms`**（提速 ~33%）, `[0; 确定]` | 低于 `0.86` 的 3 个圆面团均被金字塔/精排阶段淘汰；**提高 `Minimum_Score` 可同步削减搜索分支、缩短耗时**。 |
 | **限制 `Maximum_Number_Of_Objects`**（图 6） | `MaxObj = 2`, `MinScore = 0.65` | **`Number = 2`**, **`Score = [1.0; 0.85]`**, `5.756 ms`, `[0; 确定]` | 在全部过阈候选上按分值降序截取前 2 个；若设为 `0` 则取消上限限制（注意大场景设为 `0` 可能延长运行时间）。 |
 | **异形件/混料零检出**（图 7） | 切换到长条法棍图 `frozen_dough_02.png` | 工具卡片与窗口标红 `×`，`Number = 0`, `Score = []`, **`Tool_State = [3; 未找到对象。]`**, `1.215 ms` | 匹配工具找不到任何达标实例时**不仅返回 `Number = 0`，还会将 `Tool_State` 置为警告/错误码 `3`**；下游如需把“0 个”视为正常判断，须显式处理或允许该状态。 |
+
+---
+
+## 8. 阶段 `A2` 审核校验与双语手册 / `quick_info` / QM / 26.10 RN 对账 `[观测事实]`
+
+| 核对维度 | 实测结论 |
+| :--- | :--- |
+| **`.mvtool` 真值校验** | `33,328` B，SHA-256 `9dda805af2073463d70fcd6e4fd7c3fccd420f96fd368ff4d2ce9a6468475350`，`halcon_version="26.05.0.1"`，`9` 过程 / `14` 主端口（`<docu>` `14/14` 完整）；`Maximum_Number_Of_Objects` 默认 `50`（`[0, 200]`），`Deformation_Tolerance` 上限 `10` |
+| **REA 补采与复用证据** | 新增 `check_pen_parts.mvapp`（`ev_62eab36d...`，`17→17` 唯一节点，内含 `4` 份 `Count_With_Matching_2..5/Training_Image_5.hobj`，SHA-256 各异且**无 `serialized_item_*`**）；复用 `count_frozen_dough_with_training.mvapp`（`ev_3481831c...`）；示例命中 **`2/37`** 与手册一致 |
+| **中文手册复制粘连瑕疵** | `count_with_matching.html` 在 `Minimum_Score` 段落误写 **`“检查是否在所有图像中正确发现了对象的存在状态”`**（从 `Check_Presence_With_Matching` 拷贝） |
+| **`tools_zh_CN.qm`（`30` 词条）** | 存在共性半英机翻 **`Polarity_Metric_Train => 极性 Metric 培训`** |
+| **`quick_info` / 26.10 RN** | `quick_info` 描述准确；26.10 `release_notes.html` 无直接提及 |

@@ -35,6 +35,17 @@
 | **工具逻辑层** | `Locate_With_Matching.mvtool` | 负责将 `Search_ROI` 随 `Alignment_Data` 变换，调用 `MeShares_MatchingFindModel` 查找 $1..100$ 个实例，再叠加 `Calibration_Data` 完成物理坐标转换并封装点 ROI `Center_Points`、`X`、`Y`、`Orientation`。 |
 | **共享匹配内核层** | `ToolShares.hdpl` | 与 `通过匹配确定对齐`、`通过匹配计数` 完全共享相同的 7 个 `MeShares_Matching*` 过程及 [`easyTouch` 交互管线](../../../../通用/EasyTouch交互与渲染机制深度解析.md)。 |
 
+#### 图 ①：架构图（无序列化内存重训练与双坐标系输出）
+
+```mermaid
+flowchart LR
+    DISK[".mvapp: Training_Image_5.hobj\n(无 serialized_item)"] -->|"_Train 实时重建"| MVT["Locate_With_Matching.mvtool (9 过程)"]
+    UP["Image + Alignment_Data + Calibration_Data"] --> MVT
+    MVT --> TS["ToolShares.hdpl (7 个 MeShares_Matching* 过程)"]
+    TS --> HAL["halconcpp.dll (Shape / NCC / Calib)"]
+    HAL --> OUT["Center_Points + X/Y + Orientation (rad) + Score"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与定位坐标映射原理
@@ -71,6 +82,16 @@
 ---
 
 ### 2.3 核心原理：`Alignment_Data` 与 `Calibration_Data` 的分工及坐标格式
+
+#### 图 ②：原理图（搜索域随动、多目标抑重与标定物理换算）
+
+```mermaid
+flowchart LR
+    S0["Search_ROI / Processing_Region"] -->|"1. 随 Alignment_Data 变换"| SRCH["有效搜索域"]
+    SRCH -->|"2. 匹配搜索 (MaxObj 0..100, MaxOverlap 0..100%)"| HIT["像素实例 (Row, Col, Phi_rad, Score)"]
+    HIT -->|"3a. 无 Calibration_Data"| PX["输出像素坐标 (Col, Row) + Orientation (rad)"]
+    HIT -->|"3b. 有 Calibration_Data"| MM["输出物理世界坐标 (X, Y) + Center_Points"]
+```
 
 1. **为什么 `Locate_With_Matching` 还要接 `Alignment_Data`？（不矛盾吗？）**
    - 不矛盾：上游 `Determine_Alignment_With_Matching` 通常锁定**整块载板/产品大基准框**（粗对齐），而下游 `Locate_With_Matching` 负责在载板随动后的局部 **`Search_ROI`** 内精确定位**会单独轻微歪斜或独立偏移的子元器件**（例如图 2 中的三颗引脚细长易偏摆的 LED，各自相对基板仍可偏转 `±30°` 或 `±180°`），或者直接输出与 `Calibration_Data` 绑定的物理坐标系 `(X, Y)` 供上游/下游测量节点计算点距。
@@ -263,3 +284,15 @@ sequenceDiagram
 | **有标定 + 局部 `Search_ROI`**（图 2，`leds_02.png`） | 接入 `Determine_Pixel_Size.Calibration_Data`，`MaxObjects = 1` | `Score = 0.99`, **`X = -0.5928675 mm`**, **`Y = 0.58966118 mm`**, `Orientation = 0.04617022 rad`, `2.744 ms` | `Center_Points` 与 `X/Y` 同步处于以标定板原点为基准的物理平面（mm）。 |
 | **清空 `Calibration_Data`**（图 4，同帧 `leds_02.png`） | 断开连线并清空缓存矩阵 | `Score = 0.99`, **`X = 619.25183 px`**, **`Y = 491.36406 px`**, `Orientation = 0.04617022 rad`, `5.004 ms` | `X/Y` 自动退化回图像像素坐标 `(Col, Row)`；`Orientation` 在刚体平面下角度数值不变。 |
 | **多目标全图同时定位**（图 5） | 清空 `Search_ROI`，`MaxObjects = 3`，`Orientation_Tolerance = 180°` | 一次性在 3 颗 LED 处绘出绿框与中心紫十字，`Score = [0.99; 0.99; ...]`, `X = [-11.39211; ...]`, `Y = [0.64617; ...]`, `Orientation = [0.32676; ...]`, **`3.832 ms`** | 单一中间 LED 原型即可在无搜索框约束下快速检出所有同类元件并返回对齐下标的 `Center_Points`、`Score`、`X`、`Y`、`Orientation` 元组。 |
+
+---
+
+## 8. 阶段 `A2` 审核校验与双语手册 / `quick_info` / QM / 26.10 RN 对账 `[观测事实]`
+
+| 核对维度 | 实测结论 |
+| :--- | :--- |
+| **`.mvtool` 真值校验** | `34,180` B，SHA-256 `3876098320c90882f6c57ee050f541641e7c29471b96d3bcb7f0f525a73c8a6d`，`halcon_version="26.05.0.1"`，`9` 过程 / `18` 主端口（`<docu>` `18/18` 完整）；`Orientation_Tolerance` 默认 `180°`（`[0, 180]`），`Deformation_Tolerance` 上限 `10` |
+| **REA 证据复核** | 复用 `measure_distance_to_center_led.mvapp`（`ev_91597ea9...`），无 `serialized_item_*`；示例命中 **`1/37`** 与手册一致 |
+| **中文手册复制粘连瑕疵** | `locate_with_matching.html` 概述误写 **`“如果找到模型实例，则将其计为对象”`**，`Maximum_Number_Of_Objects` 亦误写 **`“应计数的最大对象数量”`**（明显从 `Count_With_Matching` 拷贝未改） |
+| **`tools_zh_CN.qm`（`34` 词条）** | 存在共性半英机翻 **`Polarity_Metric_Train => 极性 Metric 培训`** |
+| **`quick_info` / 26.10 RN** | `quick_info` 描述清晰准确；26.10 `release_notes.html` 无直接提及 |

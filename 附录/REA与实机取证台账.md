@@ -225,3 +225,25 @@
 - **`Evaluate_Expression`**（26.10 空表达式报错态，`a1_eval_expr_empty_rn.png`，`193` UIA 节点，`0.01 ms`）：占位符 `请输入一个表达式`、红色 `×` 错误徽标与 `ToolFlow` 卡片变红，但 `Tool_State` 仍为 `[0; 确定]`。
 - **`Evaluate_Contours`**（独立面板首拍，`a1_eval_contours_default.png`，`228` UIA 节点，`0.69 ms`）：无 ROI 按钮，默认 `特征名称=长度` / `20.0..200.0`，空输入时 `所有轮廓均已被选取=1`。
 - **退出清理**：未保存丢弃退出，`CLEANUP REMAINING=0`（无残留 `merlic_creator.exe` 或 `QtWebEngineProcess.exe`）。
+
+
+---
+
+## A2 阶段补采 REA 与导出符号复核台账 `[观测事实]`
+
+> 说明：执行 `A2` 前复用当前 MCP 会话已保留的 `check_single_switches.mvapp`、`count_frozen_dough_with_training.mvapp`、`measure_distance_to_center_led.mvapp`、`halconcpp.dll` 与 `hdevenginecpp.dll` 导出 Evidence，仅对原台账缺失的 `4` 份对齐/匹配官方示例 `.mvapp` 执行 `inspect_artifact`（`summary` 视图），结束后已调用 `close_binary` 关闭会话。
+
+### A2.1 未建档 `.mvapp` 归档 REA 补采（`rea-agents` v6.10.1）
+
+| 目标文件 | 大小 / SHA-256 | REA `inspect_artifact` Evidence ID（parent / summary / inventory） | 核心实证结论 |
+| :--- | :--- | :--- | :--- |
+| `examples\mvapps\check_bent_leads.mvapp` | `2,387,157` B<br>`9f94545d93e61ebedbb74e8c8755d6d33eee9e9f2d6f73c20ba9b377bb507b4e` | parent: `ev_4b282ba404c5a9e77a58009b99fd734cba3aad454c52574c4becc0ff69f91ada`<br>summary: `ev_b3fca6c4681cd8845a290bebacd55b05b154997de25c2eb7ff3a684c99c06365`<br>inventory: `ev_af36674683ae58a9e9350523016d08b4c8c70fa7622d2a305591c709c3566b4c` | `9` 节点 / `10` 条目（`file=7, dir=3`，`0` 冲突）；`Check_Presence_With_Matching_3/` 仅含 `Training_Image_5,6.hobj`（无 `serialized_item_*`） |
+| `examples\mvapps\check_pen_parts.mvapp` | `6,063,405` B<br>`1b760ff6b6e0b69e8467d65e919e468f95a4e8daa0827d28ab05656eb3c59b46` | parent: `ev_62eab36d221eae3e6bd901a70a5b234b9300b86955d1ab4a0b1fc8d1d1cfb700`<br>summary: `ev_2de21a6c44fa24ea198edd7860fc52aab3692bca769d87b84698413da1ae6e5c`<br>inventory: `ev_33b10d125a11cd84fd40dc5c12d2253cb8dbf53337546f9d4848c8aebc9bd591` | `17` 节点 / `17` 条目（`file=11, dir=6`，`0` 冲突）；含 `Determine_Alignment_With_Matching_1/` 与 `Count_With_Matching_2..5/` 的 `Training_Image_5.hobj`（无 `serialized_item_*`） |
+| `examples\mvapps\determine_circle_quality.mvapp` | `1,788,522` B<br>`2023ed20fcd29eac45fcb0e921e14a4b193eed6c585d7974354993e290fb7dc9` | parent: `ev_9b3386cc2c2aa5427a103a0b7f1ccbef44009002d39b8d4e6f58a7a05ea71f24`<br>summary: `ev_4345d67dd379c2a8aa95ebbe52fb17e8f968890b8ac4a8731dc44723659c0070`<br>inventory: `ev_94971350e66085e909da26834696a04b9b753ebb69672956bd4b05477977fead` | `7` 节点 / `7` 条目（`file=5, dir=2`，`0` 冲突）；无 `serialized_item_*` |
+| `examples\mvapps\recognize_color_of_cables.mvapp` | `13,887,795` B<br>`2aee29d22ebed2524b8e99fe2dffe2eeed28eb8cee6e00a29a028f7f9a58eda4` | parent: `ev_3064f2c7018da7028b83001b65278a7e1bb0baee9dfeb5f76101c941bf959a43`<br>summary: `ev_eb6d48113d4cad2b07e8879a4b703b1d6512f7c68706c80ee7671122ea66beea`<br>inventory: `ev_9bb1ccce1d2ac54d5b79bf57736124648ff540a28e32436fbcf5ce7f10dbe24d` | `10` 节点 / `14` 条目（`file=11, dir=3`，`0` 冲突）；`Determine_Alignment_With_Straight_Border_1/` **实证持久化 `serialized_item_0`（`552` B）与 `serialized_item_1`（`541` B）+ `Training_Image_3.hobj`（`15.05 MB`）** |
+
+### A2.2 复用既有 DLL 导出 Evidence 复核
+
+- **`hdevenginecpp.dll`**（复用阶段 1 `ev_3fc5243815493b7571e9a5f041ba7771cffc620ba246da189d3eb57af3a867c9`）：确认存在 **`ord=806 addr=0x18002b990 ?Execute@HDevProcedureCall@HDevEngineCpp@@QEAAXXZ`**，闭环消除 `Determine_Alignment_With_Straight_Border.md` 中 `Execute` 在 `halconcpp.dll` 扫描时的未命中告警。
+- **`halconcpp.dll`**（复用阶段 2 `ev_e6de4b7c7604209c0d7c97c760c0635a533b2e1181830d45bbd074cdbc1a2f4b`）：确认对齐与匹配核心算子导出符号存在。
+- **限制与未知项**：`inspect_artifact` 仅盘点 ZIP 中央目录条目与内容哈希，不执行工程或解析加密 `.mvtool` 过程体；`examples\containers\rte\data\recognize_color_of_cables.mvapp`（`13,369,932` B）为独立副本，未单独打开建档。

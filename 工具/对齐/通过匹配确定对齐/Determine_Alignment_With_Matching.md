@@ -39,6 +39,17 @@
 > **关键发现（与 `确定与直线边缘对齐` 的重要架构差异）**：  
 > 全部 11 个官方 `.mvapp` 压缩包中均**不存在 `serialized_item_0/1` 二进制文件**——本工具不序列化编译后的形状/NCC 模型句柄到磁盘，而是只保存原图 `Training_Image_5.hobj` 与 `Training_ROI` 元组，每次打开工程时利用 `Determine_Alignment_With_Matching_Train` 实时重构模板句柄。
 
+#### 图 ①：架构图（无序列化内存重训练与 `ToolShares` 共享内核）
+
+```mermaid
+flowchart LR
+    DISK[".mvapp: Training_Image_5.hobj\n+ ToolTrainingData (无 serialized_item)"] -->|"打开工程自动触发 _Train"| MVT["Determine_Alignment_With_Matching.mvtool (9 过程)"]
+    HOST["merlic_creator.exe / hdevenginecpp.dll"] --> MVT
+    MVT --> TS["ToolShares.hdpl (7 个 MeShares_Matching* 过程)"]
+    TS --> HAL["halconcpp.dll (Shape / NCC / Deformable)"]
+    HAL --> OUT["6 元 Alignment_Data + Score + Model_Edges"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与匹配算法核心原理
@@ -72,6 +83,18 @@
 - **界面要点**：点击左侧 `训练` 缩略图进入训练模式，模型 ROI 高亮蓝色可调框并叠印绿色 `Model_Edges` 与参考箭头（左下角同时显示实时训练结果 `匹配度 = 1.0`），左侧 ROI 绘制栏完整解锁多类型区域绘制与编辑能力。
 
 ### 2.3 核心算法原理：`shape-based` vs `correlation-based` 与关键机制
+
+#### 图 ②：原理图（双匹配内核、容差边界与 `Alignment_Data` 刚体矩阵）
+
+```mermaid
+flowchart LR
+    ROI["Training_ROI (推荐对角双 ROI)"] --> MET{"Matching_Method_Train"}
+    MET -- "shape-based" --> SHP["归一化梯度方向金字塔\n(受 Polarity / Contrast 控制)"]
+    MET -- "correlation-based" --> NCC["ZNCC 灰度互相关\n(容忍模糊/反光细纹理)"]
+    SHP --> LIM["搜索约束: Score>=0.1..1.0\nOrientation_Tolerance [0..180 deg]\nDeformation [0..5] / Size [0..20]"]
+    NCC --> LIM
+    LIM --> MAT["输出 Alignment_Data (hom_mat2d)\n映射: 参考系 -> 当前图像系"]
+```
 
 | 对比维度 | `shape-based`（基于形状，默认） | `correlation-based`（基于相关性 / NCC） |
 | :--- | :--- | :--- |
@@ -340,3 +363,16 @@ sequenceDiagram
 ![灰度反色后使用忽略全局极性仍获得 0.95 匹配度的实景图](./images/creator_matching_ignore_global_polarity.png)
 
 - **实测说明**：将原“深色黑底+亮金属罩”的 `bent_leads_03.png` 做全图灰度反转（变成白底浅壳），此时默认的 `use_polarity` 会彻底失效丢标；将 `极性 Metric` 切换为 **`忽略全局极性`（`ignore_global_polarity`）** 后，工具仍在反色图像上准确提取所有模型边缘并给出 **`匹配度 = 0.95`、`[0; 确定]`**（`10.958 ms`）。
+
+---
+
+## 8. 阶段 `A2` 审核校验与双语手册 / `quick_info` / QM / 26.10 RN 对账 `[观测事实]`
+
+| 核对维度 | 实测结论 |
+| :--- | :--- |
+| **`.mvtool` 真值校验** | `37,650` B，SHA-256 `6fa8bdb8cebfbc2b24d5a9de84302fff1ac9994e68298635904a5f03fa420039`，`halcon_version="26.05.0.1"`，`9` 过程 / `12` 主端口（`<docu>` `12/12` 完整） |
+| **26.10 `release_notes.html` 修复核验** | 官方修复了 *“把 `Orientation Tolerance` 设为过大值导致 MERLIC 无响应”* 的缺陷；实测 `<docu>` 将 `Orientation_Tolerance` 明确约束为 `default=20`，**`[0.0, 180.0]`**（`angle`）。另 **`Deformation_Tolerance` 上限为 `5`**（低于 `Locate`/`Count`/`Check_Presence` 的 `10`），`Size_Tolerance` 为 `[0, 20]` |
+| **REA 补采与持久化复核** | 本批新增 `check_bent_leads.mvapp`（`ev_4b282ba4...`）、`check_pen_parts.mvapp`（`ev_62eab36d...`，`17→17` 唯一节点）、`determine_circle_quality.mvapp`（`ev_9b3386cc...`，`7→7` 唯一节点）；**全部 `0` 份 `serialized_item_*`** |
+| **`tools_zh_CN.qm` 机翻瑕疵** | **`Polarity_Metric_Train => 极性 Metric 培训`**（半英机翻，4 个匹配工具共有）；`Score => 匹配度`、`Minimum_Score => 最低分值` |
+| **中文手册瑕疵** | `determine_alignment_with_matching.html` 正文出现空引号 **`对象的搜索区域由“”和 ROI 确定`**（漏译 `处理区域`）；例表存在 `read_text_in_3d_height_image.mvapp` 错拼与重复且漏列 `verify_chip_number.mvapp`（实际 **`11/37`**） |
+| **`quick_info`（`en-us` / `zh-cn`）** | 一致提示“对边双 ROI 提高旋转稳健性”与 `Ctrl` `easyTouch+` |

@@ -29,6 +29,16 @@
 | **宿主层** | `merlic_creator.exe` | 调 `_Info` 解析双槽训练布局（`object_model` / `reference_positions` / `not_used`）；参数或 `Calibration_Data` 连线改变时触发 `_UpdateParams`；打开工程时先后传入 `Training_Image_5/6.hobj` 与 `Mode` 调 `_Train_UpdateData` + `_Train` 重建模型并回填 `Reference_Positions_Out`（**无 `serialized_item_*`**）。 |
 | **工具逻辑层** | `Check_Presence_With_Matching.mvtool` | **不依赖 `ToolShares` 外部 `MeShares_Matching*`**（拥有独立 3 个 `local` 辅助过程 `_ClearModel`、`_InsertObj`、`_RemoveObj` 用于管护多个训练图像数组与模型句柄）；区分训练阶段容差（`*_Train`）与运行阶段容差（`Maximum_Distance` 等）。 |
 
+#### 图 ①：架构图（独立 11 过程双槽训练与无序列化架构）
+
+```mermaid
+flowchart LR
+    DISK[".mvapp: Training_Image_5.hobj (模型)\n+ Training_Image_6.hobj (参考位, 无 serialized_item)"] -->|"_Train 实时重建"| MVT["Check_Presence_With_Matching.mvtool (11 过程)"]
+    MVT --> LOC["独有 local: _ClearModel / _InsertObj / _RemoveObj"]
+    LOC --> HAL["halconcpp.dll (Shape / ZNCC)"]
+    HAL --> OUT["Object_Accepted + All_Accepted + 3 类轮廓 + 绝对/相对距离"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与距离判定数学原理
@@ -69,6 +79,17 @@
 ---
 
 ### 2.3 核心数学原理：为何引脚检验选用 ZNCC（`correlation-based`）+ 距离容差？
+
+#### 图 ②：原理图（参考点位、距离容差圆与三色结果判定）
+
+```mermaid
+flowchart LR
+    REF["Reference_Positions\n(随 Alignment_Data 刚体映射)"] --> RAD["以参考点为圆心, 半径 = Maximum_Distance\n(默认 5, 范围 0..100; 建议 < 间距/2)"]
+    RAD --> HIT{"匹配实例距离 d"}
+    HIT -- "d <= Maximum_Distance (无冲突)" --> G["Accepted (绿) | Relative = d / MaxDist"]
+    HIT -- "d > Maximum_Distance 或缺失" --> R["Rejected (红) | 缺失按 Failed_Processing 占位"]
+    HIT -- "多候选/邻近重叠竞争" --> Y["Ambiguous (黄橙警示)"]
+```
 
 1. **为什么 `check_bent_leads.mvapp` 上游用 `shape-based` 对齐、本工具却选 `correlation-based`（ZNCC）？**
    - 接插件金属外壳线条长且几何清晰，适合 `shape-based` 抗局部引脚变形实现粗对齐；
@@ -218,3 +239,15 @@ sequenceDiagram
 | **基准正常配置**（图 2） | `Maximum_Distance = 3.0`, `Failed_Processing = 'ignore'` | `Object_Accepted` 仅 1 处为 `0`，`All_Objects_Accepted = 0`，`Absolute_Distance[0] = 0.42055`, **`Relative_Distance[0] = 0.14018`**, `25.39 ms` | 正常检出弯折/缺失引脚；但因 `Failed_Processing = 'ignore'` 导致距离元组只有 24 项，与 `Object_Accepted` 下标错位。 |
 | **收窄容差**（图 5） | `Maximum_Distance = 0.65`, `Failed_Processing = '*'` | 大量微小偏移引脚（`> 0.65 px`）翻红入 `Rejected_Objects`，`Object_Accepted = [1; 0; 1; 0...]`, **`Relative_Distance[0] = 0.64700`**（严格等于 `0.42055/0.65`） | 精准验证 `Relative_Distance = Absolute / Maximum_Distance` 公式；只要实例被匹配到但超距，仍输出真实欧氏距离，仅彻底找不到时才输出 `*`。 |
 | **过度放宽容差**（图 6） | `Maximum_Distance = 25.0`（接插件引脚间距约 `~20 px`） | **`All_Objects_Accepted` 由 `0` 误翻为 `1`**，`Relative_Distance[0] = 0.01682`，画布同时出现黄橙色 **`Ambiguous_Objects`（模糊对象）** 重叠警示 | **关键避坑**：`Maximum_Distance` 绝对不可超过相邻特征间距的一半（此例应 $< 10$ px），否则空位会把隔壁正常引脚吸纳进来造成假合格。 |
+
+---
+
+## 8. 阶段 `A2` 审核校验与双语手册 / `quick_info` / QM / 26.10 RN 对账 `[观测事实]`
+
+| 核对维度 | 实测结论 |
+| :--- | :--- |
+| **`.mvtool` 真值校验** | `41,555` B，SHA-256 `ae5ea7c59b169268199fa1a899799199dca6d0666e4a8431329b6aaf107e0923`，`halcon_version="26.05.0.1"`，`11` 过程 / `17` 主端口（`<docu>` `17/17` 完整）；`Maximum_Overlap` 默认 **`30%`**（低于 `Locate`/`Count` 的 `50%`），`Orientation_Tolerance_Train` 默认 `5°`（`[0, 180]`） |
+| **REA 补采（唯一官方示例）** | 新增 `check_bent_leads.mvapp`（`ev_4b282ba4...`，`9` 唯一节点 / `10` 条目，`0` 冲突），确认 `Check_Presence_With_Matching_3/` 仅含 `Training_Image_5.hobj` 与 `Training_Image_6.hobj`（各 `1,316,968` B，**无 `serialized_item_*`**） |
+| **中文手册单位笔误** | `check_presence_with_matching.html` 误写 *“如果标定数据可用……以介于 0 和 100 **像素**范围内的标定距离”*（应为“**标定单位**”） |
+| **`tools_zh_CN.qm`（`44` 词条）** | 存在共性半英机翻 **`Polarity_Metric_Train => 极性 Metric 培训`**；`All_Objects_Accepted => 已选取全部对象`、`Object_Accepted => 对象已被选取` |
+| **`quick_info` / 26.10 RN** | `quick_info` 明确提示重设 `Object_Model` + 对齐数据时须删旧 `Reference_Positions` 训练图；26.10 `release_notes.html` 无直接提及 |

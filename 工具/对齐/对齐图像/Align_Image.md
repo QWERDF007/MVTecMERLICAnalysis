@@ -27,6 +27,17 @@
 | **宿主层** | `merlic_creator.exe` | 调用 `Align_Image_Info` 获取版本/配置元数据；管理标准字段（`Tool_State`、`Processing_Time`、`Default_Trigger`/`Trigger_`）；运行期把上游（如 `通过匹配确定对齐` / `确定与直线边缘对齐` / `旋转图像`）的 `Alignment_Data` 传入 `Align_Image`。**不调用也不存在 `Align_Image_Init`**。 |
 | **工具逻辑层** | `Align_Image.mvtool` | 极简纯变换算子封装：无训练状态、无离线序列化、无 ROI 绘制需求（`_Info` 未启用训练模式与额外 ROI 工具）。 |
 
+#### 图 ①：架构图（整图重采样与单位矩阵透传分层）
+
+```mermaid
+flowchart LR
+    UP["上游对齐工具 / Rotate_Image\n(Alignment_Data: hom_mat2d)"] --> HOST["merlic_creator.exe / hdevenginecpp.dll"]
+    IMG["原始 Image (灰度或 RGB)"] --> HOST
+    HOST --> MVT["Align_Image.mvtool (2 过程, 无 _Init)"]
+    MVT --> HAL["halconcpp.dll (推断 AffineTransImage)"]
+    HAL --> OUT["Aligned_Image + Adapted_Alignment_Data ([1,0,0,0,1,0])"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与整图变换数学原理
@@ -75,6 +86,18 @@
 #### 图 3：RGB 彩色大图 `20°` 仿射重采样实测（`cable_11.png` 实测）
 
 ![Align_Image 处理 2448x2048 RGB 彩色图像保留全彩色通道的实景图](./images/creator_align_image_rgb_warp.png)
+
+#### 图 ②：原理图（反向映射重采样与单位矩阵重置）
+
+```mermaid
+flowchart LR
+    P["输出网格坐标 p_ref"] --> MUL["乘以矩阵 A = Alignment_Data\np_cur = A * p_ref"]
+    MUL --> CHK{"p_cur 在 Image 域内?"}
+    CHK -- "是" --> BIL["双线性插值采样\n(保留灰度或 RGB 全通道)"]
+    CHK -- "否" --> BLK["填充纯黑 0 (黑边三角区)"]
+    BIL --> ID["同步输出 Adapted_Alignment_Data\n= [1, 0, 0, 0, 1, 0] (防止二次变换)"]
+    BLK --> ID
+```
 
 4. **何时必须用 `Align_Image`？何时不要用？**
    - **必须使用**：下游节点**本身不支持 `Alignment_Data` 输入**（如 `Detect_Anomalies`、部分灰度对比/深度学习检测或固定方向滤波器），必须把工件图像本身摆正后才能喂入网络或对比模板。
@@ -205,3 +228,16 @@ sequenceDiagram
 #### 图 6：传入非法 `Alignment_Data` 时报错 `[100; 执行对齐转换时出错。]`
 
 ![传入畸形矩阵时 Align_Image 触发错误码 100 标红报错的实景图](./images/creator_align_image_invalid_matrix_error.png)
+
+---
+
+## 8. 阶段 `A2` 审核校验与双语手册 / `quick_info` / QM / 26.10 RN 对账 `[观测事实]`
+
+| 核对维度 | 实测结论 |
+| :--- | :--- |
+| **`.mvtool` 真值校验** | `5,556` B，SHA-256 `0f62cf17e7f834fe9ff244952b65c24e641906a76b830723eaf740de13b1fda4`，`halcon_version="26.05.0.1"`，`2` 过程 / `5` 主端口（`<docu>` `5/5` 完整，`0` 缺失） |
+| **双语手册（`en-us` / `zh-cn`）** | `align_image.html`：均清晰说明本工具是唯一真正变换整图的对齐工具且支持全彩 RGB 通道，例表列 `check_single_switches.mvapp`、`detect_anomalies_of_bottles.mvapp`（与全仓 `2/37` 一致） |
+| **`quick_info`（`en-us` / `zh-cn`）** | 内容一致；`zh-cn` 简明提示“插入本工具时会自动对齐图像”（无错译） |
+| **`tools_zh_CN.qm`（`6` 词条）** | `Adapted_Alignment_Data`=`调整的对齐数据`、`Aligned_Image`=`已对齐的图像`、`Alignment_Data`=`对齐数据`，均准确无机翻 |
+| **26.10 `release_notes.html`** | `0` 处直接提及 |
+| **复用 REA 证据与符号校验** | 复用 `check_single_switches.mvapp`（`ev_800d8136...`）；`AffineTransImage` 经 REA `halconcpp.dll`（`ev_e6de4b7c...`）核验导出存在 |
