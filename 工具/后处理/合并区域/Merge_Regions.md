@@ -18,9 +18,9 @@
 
 | 层级组件 | 关键文件路径 | SHA-256 / 规模 | 职责边界 |
 | --- | --- | --- | --- |
-| **宿主桌面应用** | `E:\Softwares\MVTec\merlic\MERLIC-26.10\bin\x64-win64\merlic_creator.exe` | `fa753a1e...` (`79,586,168 B`) | Qt6 界面调度、下拉参数 `Method` 选择、双色图形渲染（红框描边输入 `Region_1`/`Region_2`，半透明绿色填充输出 `Merged_Regions`）、HDevEngine 宿主托管 |
-| **工具定义文件** | `E:\Softwares\MVTec\merlic\MERLIC-26.10\tools\Merge_Regions.mvtool` | `022F8AC6...` (`8,442 B`, 3 个过程) | 元数据 `<docu>`、5 种方法枚举与默认 `intersection` 定义、主入口 `Merge_Regions` 与纯几何归并过程 `Merge_Regions_local` |
-| **HDevelop 引擎** | `E:\Softwares\MVTec\merlic\MERLIC-26.10\bin\x64-win64\hdevenginecpp.dll` | `7092d009...` (`26,530,168 B`) | 执行加密 `.mvtool` 过程，并在参数或图标变量异常时抛出 `[100; HDevEngine 异常]` |
+| **宿主桌面应用** | `D:\wt\MVTec\MERLIC-26.10\bin\x64-win64\merlic_creator.exe` | `fa753a1e...` (`79,586,168 B`) | Qt6 界面调度、下拉参数 `Method` 选择、双色图形渲染（红框描边输入 `Region_1`/`Region_2`，半透明绿色填充输出 `Merged_Regions`）、HDevEngine 宿主托管 |
+| **工具定义文件** | `D:\wt\MVTec\MERLIC-26.10\tools\Merge_Regions.mvtool` | `022F8AC6...` (`8,442 B`, 3 个过程) | 元数据 `<docu>`、5 种方法枚举与默认 `intersection` 定义、主入口 `Merge_Regions` 与纯几何归并过程 `Merge_Regions_local` |
+| **HDevelop 引擎** | `D:\wt\MVTec\MERLIC-26.10\bin\x64-win64\hdevenginecpp.dll` | `7092d009...` (`26,530,168 B`) | 执行加密 `.mvtool` 过程，并在参数或图标变量异常时抛出 `[100; HDevEngine 异常]` |
 | **HALCON C++ / RLE 核心** | `halconcpp.dll` / `halcon.dll` | `12b39600...` (`13,824`) / `91678330...` (`7,344`) | `HRegion::Intersection` / `Union1` / `Union2` / `Difference` / `SymmDifference` / `ConcatObj`，底层对应 `HRLInters` / `HRLUnion` / `HRLDifference` / `HRLSymmDifference` |
 
 ### 1.1 与同组（`后处理`）区域工具架构对比
@@ -31,6 +31,16 @@
 | **过程拆分模式** | 主过程 + `_Info` + `_local(Region1, Region2 -> RegionsCombined)` | 主过程 + `_Info` + `_local(Region -> RegionsTransformed)` | 主过程 + `_Info` + `_local(Region, Image -> RegionsTransformed)` |
 | **默认 `Method`** | **`intersection`（交集）** | `closing`（闭运算） | 区域特征/几何转换 |
 | **跨元组处理语义** | `Region_2` 归并为单目标并与 `Region_1` 逐元素集合运算（`union` 全并，`concatenation` 原样拼接） | 多元素彼此隔离独立滤波 | 多元素逐一空间变换 |
+
+#### 图 ①：分层架构图
+
+```mermaid
+flowchart LR
+    Host["merlic_creator.exe / merlic_rte.exe (Qt6 UI)"] --> HDev["hdevenginecpp.dll"]
+    HDev --> Tool["Merge_Regions.mvtool (3p)"]
+    Tool --> Loc["local: Merge_Regions_local"]
+    Loc --> HCpp["halconcpp.dll (Intersection / Union1 / Difference / SymmDifference)"]
+```
 
 ---
 
@@ -50,6 +60,17 @@
 ![断开 Image 纯黑背景与展开处理时间实景](./images/exp_no_image_union.png)
 
 ### 2.3 底层核心算法原理（1）：5 种 `Method` 离散集合代数与 `1 vs 1` 验证
+
+#### 图 ②：5 种区域集合运算代数关系原理图
+
+```mermaid
+flowchart LR
+    R1["Region_1 (N 个元素)"] --> Op{"Method (5 枚举)"}
+    R2["Region_2 (M 个元素)"] --> Op
+    Op -- "concatenation" --> Cat["保留 N+M 个独立元素 (可重叠)"]
+    Op -- "union" --> Uni["Union1 归并为 1 个联合区域"]
+    Op -- "intersection / difference / symmetric_difference" --> U2["先将 Region_2 Union1 为 R2U, 逐项与 R1 运算并过滤 0 px"]
+```
 
 设像素坐标全集为 $\Omega \subset \mathbb{Z}^2$，输入单区域为 $R_1, R_2 \subseteq \Omega$（实测用 `Convert_ROI_to_Region` 生成两个 `201×201` 正方形区域：各自面积 `40,401 px`，重叠 `101×101 = 10,201 px`）：
 
@@ -99,14 +120,14 @@ HALCON 内部 `HRegion` 不以稠密二维位图存储，而是按行保存**有
 ```mermaid
 flowchart TD
     A["输入 Image(可选) + Region_1(N元素) + Region_2(M元素) + Method"] --> B{"Method 是否为 5 种合法枚举之一?"}
-    B -- "否 (如 'xor')" --> ERR["RegionsCombined 未初始化<br/>抛出 Tool_State = [100; HDevEngine 异常]"]
+    B -- "否 (如 'xor')" --> ERR["RegionsCombined 未初始化 - 抛出 Tool_State = (100; HDevEngine 异常)"]
     B -- "是" --> C{"判断 Method 分支"}
-    C -- "'concatenation'" --> CAT["ConcatObj(Region_1, Region_2)<br/>保留 N+M 个独立元素并允许重叠"]
-    C -- "'union'" --> UNI["ConcatObj + Union1<br/>将全部 N+M 个元素合并为 1 个单一区域"]
+    C -- "'concatenation'" --> CAT["ConcatObj(Region_1, Region_2) 保留 N+M 个独立元素并允许重叠"]
+    C -- "'union'" --> UNI["ConcatObj + Union1 将全部 N+M 个元素合并为 1 个单一区域"]
     C -- "'intersection' / 'difference' / 'symmetric_difference'" --> U2["先对 Region_2 执行 Union1 归并成单区域 R2U"]
-    U2 --> OP["按 Method 对 Region_1 的每个元素 i=1..N<br/>分别与 R2U 执行 HRLInters / HRLDifference / HRLSymmDifference"]
-    OP --> FLT["过滤面积为 0 px 的空区域对象<br/>(例如互斥无交集 -> 输出空元组 0 元素)"]
-    CAT --> OUT["输出 Merged_Regions 并在 Image 或黑底上双色叠加渲染<br/>Tool_State = [0; Ok]"]
+    U2 --> OP["按 Method 对 Region_1 的每个元素 i=1..N 分别与 R2U 执行集合运算"]
+    OP --> FLT["过滤面积为 0 px 的空区域对象 (互斥无交集输出空元组 0 元素)"]
+    CAT --> OUT["输出 Merged_Regions 并在 Image 或黑底上双色叠加渲染 (Tool_State = 0; Ok)"]
     UNI --> OUT
     FLT --> OUT
 ```
@@ -175,7 +196,7 @@ sequenceDiagram
 
 ## 5. 官方手册（`merge_regions.html`）与实机一致性核对
 
-（注：经扫描 `E:\Softwares\MVTec\merlic\MERLIC-26.10\examples\mvapps\` 全目录，`Merge_Regions` 在官方示例工程中的引用次数为 **0**，以下核对基于官方帮助手册与实机测试。）
+（注：经扫描 `D:\wt\MVTec\MERLIC-26.10\examples\mvapps\` 全目录，`Merge_Regions` 在官方示例工程中的引用次数为 **0**，以下核对基于官方帮助手册与实机测试。）
 
 | 手册陈述条款 | 实机 / `.mvtool` 核验结果 | 一致性结论 |
 | --- | --- | --- |
@@ -216,3 +237,15 @@ sequenceDiagram
    - 不会出现 `0 px` 幽灵对象，因为空交集被自动剔除，但此时 `Merged_Regions` 为空元组（0 元素）。下游连接 `Evaluate_Regions` 等工具时应注意空元组下 `Feature_Values = []` 与 `All_Regions_Accepted = 1`（空全真语义）的判定分支。
 3. **跨目标融合连通 vs 保留对象独立性**：
    - 需要将 `Region_1` 与 `Region_2` 真正融合为单一连通域以便做桥接/外接分析时选用 **`union`**；需要保持各个区域边界独立、仅供下游逐一迭代统计时选用 **`concatenation`**；若修改 `.mvapp` XML 参数，`Method` 仅接受合法 5 枚举小写英文字符串，任何拼写偏差将直接触发 `[100; HDevEngine 异常]`。
+
+
+---
+
+## 8. 阶段 A8a 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 修正结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **异机旧路径清零** | 全部 `4` 处改为 `D:\wt\MVTec\MERLIC-26.10\...` | 清理全仓最后 `4` 处异机 E 盘旧路径（`STALE: 4 → 0`） |
+| **`.mvtool` 契约与 `.qm`** | `8,442` B / SHA-256 `022f8ac69dd746384b270557c99115f2214f6b2a403abd2fe2f340b8e732350f` / `3` 过程 / `12` `.qm` 词条 | `Method` 默认 `'intersection'`，`5` 枚举 |
+| **示例命中 / 26.10 RN** | `0 / 37`；`26.10.0` `release_notes.html` **`0`** 处点名 | 保留既有 `15` 张正文铺图 |
+| **Mermaid 卫生** | 清理原流程图 `<br/>` 标签并补齐图 ① 架构图与图 ② 原理图 | 达 `4` 类图且 `0` HTML 标签 |

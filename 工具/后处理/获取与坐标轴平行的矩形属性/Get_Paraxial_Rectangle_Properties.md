@@ -33,6 +33,15 @@
 | 层级 | 组件 | 核心职责 |
 | :--- | :--- | :--- |
 | **宿主层（单按钮 ROI 门控与画布渲染）** | `merlic_creator.exe`（Qt6 + `hdevenginecpp.dll`） | 1. 启动调用 `Get_Paraxial_Rectangle_Properties_Info()` 解析布局：顶部展示 `图像`（可空）、`矩形`；底部默认显示 **`X 轴中点`**、**`Y 轴中点`**、**`宽度`**、**`高度`**、**`面积`**、**`工具状态`**、**`默认触发器`**，把 **`前段`**（`Front_Segment`）、**`后段`**（`Back_Segment`）与 **`处理时间`** 默认折叠于底部 `+` 号内；<br>2. 未连接 `Rectangle` 时，左侧 ROI 工具栏**仅解锁「与坐标轴平行的矩形」按钮**，灰化点/段/旋转矩形/圆按钮；<br>3. 画布仅渲染输入的蓝色（选中）与紫色（多选）`paraxial_rect` ROI（内部带箭头指示 `Phi` 方向），**故意不绘制 `Front_Segment` / `Back_Segment`**（需连接下游 `Get_Segment_Properties` 才可见）。 |
+
+#### 图 ①：分层架构图
+
+```mermaid
+flowchart LR
+    Host["merlic_creator.exe / merlic_rte.exe"] --> HDev["hdevenginecpp.dll"]
+    HDev --> Tool["Get_Paraxial_Rectangle_Properties.mvtool (2p)"]
+    Tool --> Helper["MERLICHelper.hdpl (Me_get_paraxial_rect / Me_insert_line)"]
+```
 | **工具逻辑层** | `Get_Paraxial_Rectangle_Properties.mvtool`（`7,681` B，2 过程） | 过滤异构 ROI（区别全非轴平行矩形报 `[100]` vs 混杂其他 ROI 报 `[1]`），遍历全部有效 `paraxial_rect` ROI 计算中心、全宽/全高、面积，并推导垂直于主轴箭头的 `Front_Segment` 与 `Back_Segment` 线段 ROI 数组。 |
 | **共享 ROI 库层** | `MERLICHelper.hdpl` | 提供 `Me_add_roi_support_paraxial_rect`（工具栏单按钮声明）、`Me_get_roi_type`（类型辨识）、`Me_get_paraxial_rect`（按 `ReturnCalibrated=0` 解析 `(Row, Column, Phi, Length1, Length2)`）与 `Me_insert_line`（组装 `12` 元 `'line'` ROI）。 |
 
@@ -62,6 +71,14 @@
 ---
 
 ### 2.3 底层核心几何原理（1）：`paraxial_rect` 12 元组编码与 **`Width`/`Height` 不随 `Phi` 换轴** 的关键陷阱
+
+#### 图 ②：`paraxial_rect` 属性与前/后段推导原理图
+
+```mermaid
+flowchart LR
+    ROI["12-tuple paraxial_rect (ReturnCalibrated=0 强制像素域)"] --> Props["X_Center / Y_Center / Width / Height / Area = W * H"]
+    ROI --> Segs["按 Phi 方向生成 Front_Segment 与 Back_Segment (不直接画在画布上)"]
+```
 
 在 MERLIC 内部，一个与坐标轴平行的矩形在参数 `Rectangle` 中并不是按 `[r1, c1, r2, c2]` 存对角顶点，而是复用与旋转矩形同构的 **5 参数中心-朝向-半长模型**（`MERLICHelper.hdpl!Me_get_paraxial_rect`）：
 $$\text{ROI}_{12} = \big[\text{'paraxial\_rect'},\; r_c,\; c_c,\; \Phi,\; L_1^{\text{xml}},\; L_2^{\text{xml}},\; \text{calib}_{0..4},\; \text{uuid}\big]$$
@@ -301,3 +318,14 @@ sequenceDiagram
    - 由于这两条衍生段不会显示在工具自身的画布上，调试阶段务必临时拖出一个 **`Get_Segment_Properties`（获取段属性）** 连接至 `前段` 或 `后段`，即可在画布直观看到紫线及精确首末坐标（注意区分箭头指向 `Phi = 0` vs `180°` 时前/后段处于左/右边还是上/下边）。
 3. **需要将矩形尺寸转为物理毫米（`mm`）时怎么办？**
    - 本工具即使喂入已标定 ROI 仍固定以像素返回全部指标；若工程已完成标定且需要物理尺寸，请接入 **`Calibrate_Image` / `Determine_Pixel_Size` 的像素尺寸** 在 `Evaluate_Expression` 中手工乘以 `mm/px` 比例，或通过 `Measure_Opposite_Edges` 等支持世界域的工具直接测量世界间距。
+
+
+---
+
+## 8. 阶段 A8a 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 核验结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **`.mvtool` 契约与 `.qm`** | `7,681` B / SHA-256 `ce9c394127af7e63b2a45ca738c240f9352f84f9afcd9be007f04b231cbd63da` / `2` 过程 / `11` `.qm` 词条 | 全部 `7` 个输出均标 `mv=true`，`ReturnCalibrated=0` 强制像素域 |
+| **示例命中 / 26.10 RN** | `0 / 37`；`26.10.0` `release_notes.html` **`0`** 处点名 | 保留既有 `16` 张正文铺图 |
+| **Mermaid 与旧路径** | 补齐图 ① 架构图与图 ② 原理图达 `4` 类图（`0` HTML 标签） | `0` 处异机旧路径 |

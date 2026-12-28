@@ -443,3 +443,32 @@
   - `a7b_cpr_default.png`（`307,573` B，`207` 节点）：`Create_Paraxial_Rectangle`（`0/37`），`200.0/200.0/60.0×100.0`，`0.48 ms`；
   - `a7b_crect_default.png`（`303,214` B，`217` 节点）：`Create_Rectangle`（`0/37`），`200.0/200.0/100.0×60.0/0.0`，`0.45 ms`。
 - **限制与未知项**：全部 `14` 个 `.mvtool` 共 `52` 段过程体均为 `<xb>` 加密未解密；未实测 `Merge_Images` HDR/曝光融合双曝光图、`Correct_Shading` 切回处理视图全白 `255` 态与 `Create_*` 极端多值越界行为。
+
+
+
+---
+
+## A8a 阶段 REA 证据复用索引与实机补拍台账 `[观测事实]`
+
+> 说明：全部 `4` 份常规后处理示例 `.mvapp` 与 `3` 份 HALCON DLL 导出 Evidence 均已在当前会话保留，本阶段**零重复调用 REA**（`classify_and_inspect_wood.mvapp` 延续跳过全包遍历）；通过只读不保存 Creator 会话（`PID=27976 / 21116 / 25632`，丢弃退出，`CLEANUP REMAINING=0`）补齐 `Determine_Data_History`、`Transform_Regions` 与 `6` 个 `0/37` 属性/排序工具共 `8` 张新 PNG。
+
+### A8a.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`4/4` 常规主示例全覆盖）**：
+  - `check_saw_angles.mvapp`：`ev_cc133a13ecdf67de93eff434feda13298b1f1dd110162ca31deafe0d137943c6`
+  - `count_defect_clusters.mvapp`：`ev_c23df612240dd1bc88490cbf5eb0c6c2f74c6ca54895500b7e999d47a8b0a594`
+  - `detect_only_scratches_with_photometric_stereo.mvapp`：`ev_2bf836c0f3e443e0196e6bd609a2d689ec5814a12ff2b9359e19a6ffe2715718`
+  - `detect_scratches_on_metal.mvapp`：`ev_7b4440190f55705fa0141f7856c7c7676818b7204399117ff2526b4735d5f237`
+- **DLL 与 `.hdpl` 真值复用**：`halconcpp.dll`（`ev_e6de4b7c...`，`48/49` 候选命中，排除不存在的 `OuterCircle`）、`halcon.dll`（`ev_5e4c1251...`）、`halcondl.dll`（`ev_8007f38b...`）、`MERLICHelper.hdpl`（`audit_internal_procs.json`）。
+
+### A8a.2 实机截图归档与补拍（`PID=27976 / 21116 / 25632`，`CLEANUP REMAINING=0`）
+- **保留 `3` 基线既有 `46` 张正文图**（`Merge_Regions` `15`、`Apply_Region_Morphology` `15`、`Get_Paraxial_Rectangle_Properties` `16`）。
+- **新增 `8` 张实机补拍（全部通过 `read_file` 目视核验）**：
+  - `a8a_ddh_live.png`（`Determine_Data_History` `#58`，`200` 节点，未 `F5`/`F6` 前全 `0.0`/空缓冲，`0.26 ms`）；
+  - `a8a_tr_live.png`（`Transform_Regions` `#78 Unite Defect Clusters`，`197` 节点，`并集`，`0.31 ms`）；
+  - `a8a_gip_default.png`（`225,143` B，`241` 节点）：`Get_Image_Properties`（`0/37`），**实证 `日期` 显示年积日 `36...`**，`0.23 ms`；
+  - `a8a_gpp_default.png`（`217,640` B，`178` 节点）：`Get_Point_Properties`（`0/37`），`0.20 ms`；
+  - `a8a_gcp_default.png`（`219,208` B，`188` 节点）：`Get_Circle_Properties`（`0/37`），`0.24 ms`；
+  - `a8a_gsp_default.png`（`220,773` B，`208` 节点）：`Get_Segment_Properties`（`0/37`），`0.19 ms`；
+  - `a8a_grp_default.png`（`221,602` B，`198` 节点）：`Get_Rectangle_Properties`（`0/37`），`0.23 ms`；
+  - `a8a_sc_default.png`（`60,298` B，`183` 节点）：`Sort_Coordinates`（`0/37`），**同屏实证 `排序依照` vs `排序依据`**，`0.40 ms`。
+- **限制与未知项**：全部 `11` 个 `.mvtool` 共 `29` 段过程体均为 `<xb>` 加密未解密；未实测 `Determine_Data_History` `F5` 多帧滑窗与 `Reset=1`、以及 `Sort_Coordinates` 不等长数组报错态。

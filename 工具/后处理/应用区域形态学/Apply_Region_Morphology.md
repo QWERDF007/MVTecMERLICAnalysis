@@ -42,12 +42,33 @@
 | **工具逻辑层** | `Apply_Region_Morphology.mvtool`（`8,455` B，3 过程） | 主过程 `Apply_Region_Morphology` 校验工具句柄与参数，针对输入 `Regions` 委派内部过程 **`Apply_Region_Morphology_local`** 完成 6 种形态学方法与两种结构元形状的离散参数映射与差集计算；无 `_Init`/`_UpdateParams`/`_MouseMoved`/`Training` 回调。 |
 | **HALCON RLE 算子内核层** | `halconcpp.dll`、`halcon.dll` | 将二值 `HRegion` 表示为按行扫描排序的游程表（Run-Length Encoding, `(row, col_start, col_end)`），经 `HRLDilation*`、`HRLErosion*`、`HRLOpening*`、`HRLClosing*` 及 `HRLDifference` 在整数行程区间上完成高速几何集合运算，典型复杂度仅与边界行程数线性相关而与图像全像素数近似无关（`51x51` 耗时 `~0.26–0.33 ms`，即使 `Mask_Size=150` 的 $301\times 301$ 超大矩形膨胀实测亦仅 **`0.275 ms`**！）。 |
 
+#### 图 ①：分层架构图
+
+```mermaid
+flowchart LR
+    Host["merlic_creator.exe / merlic_rte.exe (Qt6 UI)"] --> HDev["hdevenginecpp.dll"]
+    HDev --> Tool["Apply_Region_Morphology.mvtool (3p)"]
+    Tool --> Loc["local: Apply_Region_Morphology_local"]
+    Loc --> HCpp["halconcpp.dll (Dilation/Erosion/Opening/Closing/Difference)"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与底层核心算法原理
 
 ### 2.1 一句话概括功能
 **对上游工具传入的二值像素区域 `Regions`（支持单个区域或多对象区域数组，按对象逐个处理而不跨对象合并）施加 6 种经典数学形态学滤镜（膨胀、腐蚀、开运算、闭运算、顶帽、底帽），结构元素可选离散圆盘（直径 `2*Mask_Size`）或奇宽正方形（边长 `2*Mask_Size + 1`），用于去除孤立毛刺/噪点、桥接断裂裂纹、填充内部孔洞或孤立提取微小缺陷与间隙，输出滤波后的新区域 `Transformed_Regions`。**
+
+#### 图 ②：6 种区域形态学与两种离散核公式原理图
+
+```mermaid
+flowchart LR
+    Reg["输入 Regions (逐对象独立)"] --> K{"Mask_Shape"}
+    K -- "circle (偶宽直径 2*S)" --> Op["dilation / erosion / opening / closing"]
+    K -- "square (奇宽边长 2*S+1)" --> Op
+    Op --> TH["top_hat = R - opening"]
+    Op --> BH["bottom_hat = closing - R"]
+```
 
 ### 2.2 MERLIC Creator 实景界面（默认态 vs 官方示例实战）
 
@@ -349,3 +370,14 @@ sequenceDiagram
    - 虽然 `Mask_Size = 0` 可以正常透传原区域（恒等无操作），但上游表达式或外部配方一旦误传负数（哪怕 `-1`），就会立刻触发 `[100; HDevEngine 异常: ...]` 阻断流水线；连接动态数值时建议在外层通过表达式限幅 `max(0, round(Size))`。
 4. **不要被官方手册“默认方法为开运算”的笔误误导**：
    - 拖入新的 `Apply_Region_Morphology` 工具时默认选中的是 **`闭运算`（`closing`）**；若想滤除小斑点噪点，务必主动切换为 **`开运算`（`opening`）**，否则默认的闭运算会反过来填充并放大空隙。
+
+
+---
+
+## 8. 阶段 A8a 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 核验结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **`.mvtool` 契约与 `.qm`** | `8,455` B / SHA-256 `7f4e94aef73d8ef1469d2078483cf4215925d991be362cf842cb58d29112c506` / `3` 过程 / `16` `.qm` 词条 | `Method` 默认 `'closing'`（勘误双语手册误写“开运算”） |
+| **示例命中 / REA / 26.10 RN** | **`4 / 37`**（复用 `ev_c23df612...` / `ev_2bf836c0...` / `ev_7b444019...`；`classify_and_inspect_wood.mvapp` 跳过全包遍历） | 与手册一致；`26.10.0` `release_notes.html` **`0`** 处点名 |
+| **Mermaid 与贴图** | 补齐图 ① 架构图与图 ② 原理图达 `4` 类图（`0` HTML 标签） | 保留既有 `15` 张正文铺图 |
