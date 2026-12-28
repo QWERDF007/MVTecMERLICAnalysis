@@ -410,3 +410,36 @@
   - `a7a_mirror_live.png`（`428,509` B，`191` 节点）：`Mirror_Image`（`0/37`），默认 `水平` 上下翻转，**实证透传 RGB**，`0.50 ms`；
   - `a7a_resize_live.png`（`420,582` B，`232` 节点）：`Resize_Image`（`0/37`），默认 `512×512`/`常数`，保留 RGB，`2.38 ms`。
 - **限制与未知项**：全部 `13` 个 `.mvtool` 共 `50` 段过程体均为 `<xb>` 加密未解密；未实测 `Curvature Compensation`、`Automatic Suppression of Outliers`（非 Fast）、`diagonal` 镜像在非方图上的表现以及非 8 位浮点图在 `Invert_Gray_Values`/`Get_Color_Channels` 中的真实输出类型。
+
+
+
+---
+
+## A7b 阶段 REA 证据复用索引与实机补拍台账 `[观测事实]`
+
+> 说明：全部 `3` 份图像滤镜/ROI 相关 `.mvapp` 与 `3` 份 HALCON DLL 导出 Evidence 均已在当前会话保留，本阶段**零重复调用 REA**；复用阶段 8 `p8_2_ps_s2.png` `1` 张，并在单次只读不保存 Creator 会话（`PID=10292`，丢弃退出，`CLEANUP REMAINING=0`）中补齐 `Adapt_Brightness` 与 `11` 个 `0/37` 工具共 `12` 张新 PNG。
+
+### A7b.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`3/3` 全覆盖）**：
+  - `adapt_brightness_for_measuring.mvapp`：`ev_c6157ffb472eacefc8d8306d7907d2a94c3c9747c416e05531bdd8062e2aa945`
+  - `detect_scratches_on_metal.mvapp`：`ev_7b4440190f55705fa0141f7856c7c7676818b7204399117ff2526b4735d5f237`
+  - `detect_only_scratches_with_photometric_stereo.mvapp`：`ev_2bf836c0f3e443e0196e6bd609a2d689ec5814a12ff2b9359e19a6ffe2715718`
+- **DLL 与 `.hdpl` 真值复用**：`halconcpp.dll`（`ev_e6de4b7c...`，`37/37` 候选导出命中：`ScaleImage`/`ScaleImageMax`/`ConvertImageType`/`GrayErosionShape`/`GrayDilationShape`/`GrayOpeningShape`/`GrayClosingShape`/`GrayTophat`/`GrayBothat`/`GrayRangeRect`/`MeanImage`/`BinomialFilter`/`GaussFilter`/`MedianImage`/`SmoothImage`/`SubImage`/`MultImage`/`AddImage`/`MaxImage`/`MinImage`/`AbsImage`/`HighpassImage`/`SobelAmp`/`Laplace`/`LinesGauss`/`EdgesImage`/`GenCircle`/`GenRectangle1`/`GenRectangle2`/`GenRegionPoints`/`GenRegionLine`/`Union1`/`ReduceDomain` 等）、`halcon.dll`（`ev_5e4c1251...`）、`halcondl.dll`（`ev_8007f38b...`）、`MERLICHelper.hdpl`（`audit_internal_procs.json`）。
+
+### A7b.2 实机截图归档与补拍（`PID=10292`，`CLEANUP REMAINING=0`）
+- **保留 `Convert_Region_to_ROI` 既有 `21` 张正文图**。
+- **拷入阶段 8 `p8_2_ps_s2.png`（`1` 张）**：`368,055` B（`Convert_Pixel_Type` `#5`，`缩放字节`，`2.51 ms`）。
+- **新增 `12` 张实机补拍（全部经 `read_file` 目视核验）**：
+  - `a7b_ab_live.png`（`273,064` B，`215` 节点）：`Adapt_Brightness` `#5 Increase Brightness`，`增益=1.8`/`偏移=0`，`1.16 ms`；
+  - `a7b_gm_default.png`（`207,566` B，`192` 节点）：`Apply_Gray_Morphology`（`0/37`），`开运算`/`3.0`，`2.95 ms`；
+  - `a7b_cs_default.png`（`210,537` B，`236` 节点）：`Correct_Shading`（`0/37`），训练缩略图态，`0.00 ms`；
+  - `a7b_ee_default.png`（`259,807` B，`193` 节点）：`Emphasize_Edges`（`0/37`），`索贝尔`/`1`，`1.69 ms`；
+  - `a7b_mi_default.png`（`303,166` B，`228` 节点）：`Merge_Images`（`0/37`），实测 **`[1; 需要两个输入图像]`**，`0.22 ms`；
+  - `a7b_rin_default.png`（`270,258` B，`190` 节点）：`Reduce_Image_Noise`（`0/37`），`二项式`/`2`，`2.08 ms`；
+  - `a7b_cr2r_default.png`（`302,522` B，`208` 节点）：`Convert_ROI_to_Region`（`0/37`），`联合的区域`，空 ROI `Tool_State=[0; 确定]`，`0.24 ms`；
+  - `a7b_cpt_default.png`（`295,024` B，`193` 节点）：`Create_Point`（`0/37`），`200.0/200.0`，`0.38 ms`；
+  - `a7b_cc_default.png`（`300,312` B，`200` 节点）：`Create_Circle`（`0/37`），`200.0/200.0/100.0`，`0.46 ms`；
+  - `a7b_csg_default.png`（`299,486` B，`207` 节点）：`Create_Segment`（`0/37`），**实测 `Y 轴起点=200`（`<docu> def='100'`）**，`0.36 ms`；
+  - `a7b_cpr_default.png`（`307,573` B，`207` 节点）：`Create_Paraxial_Rectangle`（`0/37`），`200.0/200.0/60.0×100.0`，`0.48 ms`；
+  - `a7b_crect_default.png`（`303,214` B，`217` 节点）：`Create_Rectangle`（`0/37`），`200.0/200.0/100.0×60.0/0.0`，`0.45 ms`。
+- **限制与未知项**：全部 `14` 个 `.mvtool` 共 `52` 段过程体均为 `<xb>` 加密未解密；未实测 `Merge_Images` HDR/曝光融合双曝光图、`Correct_Shading` 切回处理视图全白 `255` 态与 `Create_*` 极端多值越界行为。

@@ -29,6 +29,17 @@
 | **HDevelop 引擎** | `D:\wt\MVTec\MERLIC-26.10\bin\x64-win64\hdevenginecpp.dll` | `26,530,168` B<br>`7092d009...` (`1,045` 导出) | 解析并运行加密 `<xb>` 过程；在 `1x1` 单像素转 `segment` 时捕获 HALCON 错误码 `3274` 并包装为 `[100; HDevEngineException ...]` 返回宿主。 |
 | **HALCON 几何 / RLE 内核** | `halconcpp.dll` / `halcon.dll` | `6,488,952` B (`13,824` 导出)<br>`73,696,632` B (`7,344` 导出) | 提供 `SmallestCircle` (`HRLSmallestCircle`)、`SmallestRectangle1` / `SmallestRectangle2` (`HRLSmallestRectangle`)、`AreaCenter` (`HRLMoments`)、`GetRegionPolygon` (`HRLPolygon` / `HPolygonRamer`) 及 `FitLineContourXld`。 |
 
+#### 图 ①：分层架构图
+
+```mermaid
+flowchart LR
+    Host["merlic_creator.exe / merlic_rte.exe (Qt6 UI)"] --> HDev["hdevenginecpp.dll"]
+    HDev --> MV["Convert_Region_to_ROI.mvtool (2p)"]
+    MV --> Helper["MERLICHelper.hdpl (Me_insert_* / no_calib)"]
+    MV --> HCpp["halconcpp.dll (Smallest* / AreaCenter / GetRegionPolygon / FitLineContourXld)"]
+    HCpp --> HC["halcon.dll (HRL* 底层 RLE 引擎)"]
+```
+
 ---
 
 ## 2. 功能定位、实景界面与 5 种 `ROI_Type` 底层几何原理
@@ -49,6 +60,17 @@
 ---
 
 ### 2.3 底层核心几何原理：5 种 `ROI_Type` 的离散行为与关键实证
+
+#### 图 ②：5 种 `ROI_Type` 几何拟合映射原理图
+
+```mermaid
+flowchart LR
+    Reg["输入 Region (单对象联合 / 多对象 1 对 1)"] --> C["circle: SmallestCircle -> Me_insert_circle"]
+    Reg --> PR["paraxial_rectangle: SmallestRectangle1 -> Me_insert_paraxial_rect"]
+    Reg --> R["rectangle: SmallestRectangle2 -> Me_insert_rect"]
+    Reg --> Pt["point: AreaCenter 质心 -> Me_insert_point"]
+    Reg --> Seg["segment: GetRegionPolygon + FitLineContourXld -> Me_insert_line"]
+```
 
 设离散区域前景像素坐标集合为 $R = \{(r_i, c_i)\} \subset \mathbb{Z}^2$（图像坐标：行 $r = Y$ 向下，列 $c = X$ 向右）。下文结合统一 **L 型非凸复合区域**（由水平矩形 `c∈[150..350], r∈[100..160]` 与垂直矩形 `c∈[150..210], r∈[130..330]` 并集构成，总面积 `22,631 px`）及多组典型几何体实测，逐一揭示 5 种 `ROI_Type` 的精确数学定义与离散细节：
 
@@ -323,3 +345,14 @@ sequenceDiagram
    - 如果需要每块独立连通域各自生成 1 个 ROI，请确保上游已经通过 `Transform_Regions(Method='separate')` 或 `Convert_ROI_to_Region(Method='individual_regions')` 将区域拆分为多元组；反之，若希望把同一零件上的多个局部区域合并为一个整体外接框或外接圆，须先经过 `Merge_Regions(Method='union')` 或 `Transform_Regions(Method='union')` 归并为单区域。
 4. **已标定工程如何保留毫米（`mm`）坐标？**
    - `Convert_Region_to_ROI` 始终输出 **`no_calib` 像素级 ROI**（丢失世界标定字段）。若下游测量需要世界坐标，请勿依赖由 `Region` 转回的 ROI 携带标定信息，而应在下游工具（如 `Measure_Circle`）中单独接入相机标定结果，或在 `Evaluate_Expression` 中结合 `Determine_Pixel_Size` 做像素到毫米的换算。
+
+---
+
+## 8. 阶段 A7b 审核校验与手册对账表 `[观测事实]`
+
+| 核对维度 | 真值 / 核验结果 | 对账说明 |
+| :--- | :--- | :--- |
+| **`.mvtool` 契约与 `.qm`** | `6,185` B / SHA-256 `7d2f236656f395be2c75c672ef83ca9c8fc2c63fb4f11beba8bbac2d2fd541b1` / `2` 过程 / `11` `.qm` 词条 | `ROI_Type` 默认 `'circle'`，共 `5` 枚举 |
+| **示例命中与旧路径** | `0 / 37`；`0` 处异机旧路径 | 保留既有 `21` 张正文铺图（`0` 入表） |
+| **`26.10.0` `release_notes.html`** | 命中 **ROI 工具类别**修复条目 | 修复传入空参数时未正确更新并返回旧 ROI 结果的问题（例举 `Create Circle`） |
+| **Mermaid 与符号核验** | 补齐图 ① 架构图与图 ② 原理图达 `4` 类图（`0` HTML 标签） | 全部 `HalconCpp::*` 与 `Me_insert_*` 均命中导出/内部过程基线 |
