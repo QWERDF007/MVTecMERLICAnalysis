@@ -21,11 +21,11 @@
 
 ```mermaid
 flowchart LR
-    DEF["安装目录 default.ini<br/>(仅 [General] GuiLanguage=en_US)"]
-    HOME["默认用户配置<br/>Win: %APPDATA%/MVTec/MERLIC5.ini<br/>Linux: ~/.config/MVTec/MERLIC5.ini"]
-    CUSTOM["自定义 --ini &lt;FILE&gt;<br/>(用于多实例隔离)"]
-    CLI["命令行覆盖参数<br/>(--url / --fullscreen 等)"]
-    APP["merlic_creator / merlic_rte<br/>merlic_frontend / merlic_rte_setup"]
+    DEF["安装目录 default.ini\n(仅 [General] GuiLanguage=en_US)"]
+    HOME["默认用户配置\nWin: %APPDATA%/MVTec/MERLIC5.ini\nLinux: ~/.config/MVTec/MERLIC5.ini"]
+    CUSTOM["自定义 --ini &lt;FILE&gt;\n(用于多实例隔离)"]
+    CLI["命令行覆盖参数\n(--url / --fullscreen 等)"]
+    APP["merlic_creator / merlic_rte\nmerlic_frontend / merlic_rte_setup"]
 
     HOME --> APP
     CUSTOM -. "覆盖默认 INI" .-> APP

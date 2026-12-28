@@ -138,13 +138,13 @@ flowchart LR
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '16px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INFO["Align_Image_Info()<br/>汇报版本与界面无训练/无ROI配置（注：工具不含 _Init）"]
+    INFO["Align_Image_Info()\n汇报版本与界面无训练/无ROI配置（注：工具不含 _Init）"]
     EXEC["主执行 Align_Image(ToolHandle, Image, Alignment_Data)"]
-    CHK_EMPTY{"|Alignment_Data| == 0 ?<br/>（未连线或上游失败传递空值）"}
-    PASS["旁路直通：Aligned_Image = Image<br/>Adapted_Alignment_Data = [1,0,0,0,1,0]"]
+    CHK_EMPTY{"|Alignment_Data| == 0 ?\n（未连线或上游失败传递空值）"}
+    PASS["旁路直通：Aligned_Image = Image\nAdapted_Alignment_Data = [1,0,0,0,1,0]"]
     CHK_MAT{"矩阵长度为 6 且合法?"}
-    WARP["执行整图仿射重采样（支持多通道RGB）<br/>越界填 0，输出 Aligned_Image 与单位阵"]
-    ERR["输出空黑图 / 状态异常<br/>Tool_State=[100, 执行对齐转换时出错。] 并标红节点"]
+    WARP["执行整图仿射重采样（支持多通道RGB）\n越界填 0，输出 Aligned_Image 与单位阵"]
+    ERR["输出空黑图 / 状态异常\nTool_State=[100, 执行对齐转换时出错。] 并标红节点"]
     DONE["Tool_State=[0, 确定] -> Default_Trigger"]
 
     INFO --> EXEC --> CHK_EMPTY

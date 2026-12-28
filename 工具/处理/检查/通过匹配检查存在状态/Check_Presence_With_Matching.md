@@ -168,14 +168,14 @@ flowchart LR
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '15px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INIT["1. _Info() + _Init() + _UpdateParams()<br/>初始化多槽位训练存储与标定参数同步"]
-    TR1["2. 槽位 00: Mode='object_model'<br/>绘制单个目标模板 ROI -> 构建 Shape/NCC 模型"]
-    TR2["3. 槽位 01: Mode='reference_positions'<br/>用 *_Train 参数检出 N 个预期参考点 (或直接接入外部 Reference_Positions)"]
-    EXEC["4. 主执行 Check_Presence_With_Matching<br/>Alignment_Data 变换参考点 -> 邻域内查找候选实例"]
+    INIT["1. _Info() + _Init() + _UpdateParams()\n初始化多槽位训练存储与标定参数同步"]
+    TR1["2. 槽位 00: Mode='object_model'\n绘制单个目标模板 ROI -> 构建 Shape/NCC 模型"]
+    TR2["3. 槽位 01: Mode='reference_positions'\n用 *_Train 参数检出 N 个预期参考点 (或直接接入外部 Reference_Positions)"]
+    EXEC["4. 主执行 Check_Presence_With_Matching\nAlignment_Data 变换参考点 -> 邻域内查找候选实例"]
     DIST{"核查候选与距离 d_i"}
-    ACC["唯一且 d_i <= MaxDist<br/>-> Accepted_Objects, Object_Accepted=1"]
-    REJ["缺失或 d_i > MaxDist<br/>-> Rejected_Objects, Object_Accepted=0<br/>缺失按 Failed_Processing 决定忽略或填 -1/*"]
-    AMB["同一邻域出现多候选<br/>-> Ambiguous_Objects"]
+    ACC["唯一且 d_i <= MaxDist\n-> Accepted_Objects, Object_Accepted=1"]
+    REJ["缺失或 d_i > MaxDist\n-> Rejected_Objects, Object_Accepted=0\n缺失按 Failed_Processing 决定忽略或填 -1/*"]
+    AMB["同一邻域出现多候选\n-> Ambiguous_Objects"]
 
     INIT --> TR1 --> TR2 --> EXEC --> DIST
     DIST --> ACC

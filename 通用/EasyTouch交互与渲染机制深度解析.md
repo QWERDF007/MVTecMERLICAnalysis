@@ -31,11 +31,11 @@
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '15px'}, 'flowchart': {'nodeSpacing': 24, 'rankSpacing': 36}}}%%
 flowchart LR
-    UI["宿主界面层<br/>Creator ToolWorkspace (QML / HalconWdg)<br/>或 Frontend MERLICEasyTouchButton"]
-    DISP["宿主调度层<br/>坐标反投影 -> 图像像素 (X, Y)<br/>检测 Ctrl 修饰键 / ROI 与工具状态"]
-    HOOK["工具回调契约 (.mvtool)<br/>Processing: _MouseMoved / _MouseClicked<br/>Training: _Train_MouseMoved / _Train_MouseClicked"]
-    HDPL["共享算法库与宿主算子<br/>ToolShares.hdpl (MeShares_GenCursore 等 8 过程)<br/>MERLICDefinedOperators.hdpl (Me_set_drawing*)"]
-    RENDER["渲染与参数回写<br/>halcon.dll -> hcanvas.dll 叠绘半透明预览/红绿光标<br/>宿主蓝框高亮回写推荐参数 并刷新下游结果"]
+    UI["宿主界面层\nCreator ToolWorkspace (QML / HalconWdg)\n或 Frontend MERLICEasyTouchButton"]
+    DISP["宿主调度层\n坐标反投影 -> 图像像素 (X, Y)\n检测 Ctrl 修饰键 / ROI 与工具状态"]
+    HOOK["工具回调契约 (.mvtool)\nProcessing: _MouseMoved / _MouseClicked\nTraining: _Train_MouseMoved / _Train_MouseClicked"]
+    HDPL["共享算法库与宿主算子\nToolShares.hdpl (MeShares_GenCursore 等 8 过程)\nMERLICDefinedOperators.hdpl (Me_set_drawing*)"]
+    RENDER["渲染与参数回写\nhalcon.dll -> hcanvas.dll 叠绘半透明预览/红绿光标\n宿主蓝框高亮回写推荐参数 并刷新下游结果"]
 
     UI --> DISP --> HOOK --> HDPL --> RENDER
     RENDER -. "反馈预览图形与自动标定参数" .-> UI

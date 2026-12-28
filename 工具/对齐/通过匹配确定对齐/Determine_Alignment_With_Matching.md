@@ -232,18 +232,18 @@ flowchart LR
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '16px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INIT["_Init(ToolHandle) / _Info()<br/>初始化字典句柄；打开工程时读取 Training_Image 与 Training_ROI"]
-    ET["_Train_MouseMoved / _Train_MouseClicked<br/>easyTouch 三色质量预览与自动标定参数"]
-    TRAIN["_Train(...) -> MeShares_MatchingTrainHelper<br/>按 shape-based 或 correlation-based 内存建模（不写 serialized_item）"]
+    INIT["_Init(ToolHandle) / _Info()\n初始化字典句柄；打开工程时读取 Training_Image 与 Training_ROI"]
+    ET["_Train_MouseMoved / _Train_MouseClicked\neasyTouch 三色质量预览与自动标定参数"]
+    TRAIN["_Train(...) -> MeShares_MatchingTrainHelper\n按 shape-based 或 correlation-based 内存建模（不写 serialized_item）"]
 
     INIT --> TRAIN
     INIT -. "训练模式选边" .-> ET --> TRAIN
 
-    EXEC["主执行 Determine_Alignment_With_Matching<br/>合并 ROI 与 Processing_Region 确定搜索范围"]
-    SEARCH["MeShares_MatchingFindModel<br/>按方法/容差/极性金字塔搜索最优单实例"]
+    EXEC["主执行 Determine_Alignment_With_Matching\n合并 ROI 与 Processing_Region 确定搜索范围"]
+    SEARCH["MeShares_MatchingFindModel\n按方法/容差/极性金字塔搜索最优单实例"]
     OK{"Score >= Minimum_Score 且满足容差?"}
-    OUT["输出 Alignment_Data (参考->当前), Score, Model_Edges, Orientation_Arrow<br/>Tool_State=[0, Ok] -> Default_Trigger"]
-    ERR["匹配不到对象 / 遮挡超限 / 角度越界<br/>Tool_State=[3, 无法找到对齐对象] 并标红节点"]
+    OUT["输出 Alignment_Data (参考->当前), Score, Model_Edges, Orientation_Arrow\nTool_State=[0, Ok] -> Default_Trigger"]
+    ERR["匹配不到对象 / 遮挡超限 / 角度越界\nTool_State=[3, 无法找到对齐对象] 并标红节点"]
 
     TRAIN --> EXEC --> SEARCH --> OK
     OK -- "是" --> OUT

@@ -155,14 +155,14 @@ flowchart LR
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '15px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INIT["1. _Info() + _Init(ToolHandle)<br/>加载工程时读取 Training_Image_5.hobj 与 Training_Search_ROI"]
-    ET["_Train_MouseMoved / _MouseClicked<br/>easyTouch 三色候选评估与对比度/金字塔自动标定"]
-    TRAIN["2. _Train_UpdateData -> _Train(...)<br/>调用 MeShares_MatchingTrainHelper 在内存构建 Shape/NCC 模型"]
-    ALIGN["3. Count_With_Matching 主执行<br/>Alignment_Data 变换 Search_ROI；与 Processing_Region 组合搜索域"]
-    FIND["4. MeShares_MatchingFindModel<br/>金字塔搜索 (Minimum_Score, ±Orientation_Tolerance)<br/>-> 包围盒 NMS (Maximum_Overlap) -> Top-K (Maximum_Number_Of_Objects)"]
+    INIT["1. _Info() + _Init(ToolHandle)\n加载工程时读取 Training_Image_5.hobj 与 Training_Search_ROI"]
+    ET["_Train_MouseMoved / _MouseClicked\neasyTouch 三色候选评估与对比度/金字塔自动标定"]
+    TRAIN["2. _Train_UpdateData -> _Train(...)\n调用 MeShares_MatchingTrainHelper 在内存构建 Shape/NCC 模型"]
+    ALIGN["3. Count_With_Matching 主执行\nAlignment_Data 变换 Search_ROI；与 Processing_Region 组合搜索域"]
+    FIND["4. MeShares_MatchingFindModel\n金字塔搜索 (Minimum_Score, ±Orientation_Tolerance)\n-> 包围盒 NMS (Maximum_Overlap) -> Top-K (Maximum_Number_Of_Objects)"]
     CHK{"Number > 0 ?"}
-    OK["输出 Number, Score[], Model_Edges, Orientation_Arrow<br/>Tool_State = [0, Ok]"]
-    WARN["Number = 0, Score = []<br/>Tool_State = [3; 未找到对象。]"]
+    OK["输出 Number, Score[], Model_Edges, Orientation_Arrow\nTool_State = [0, Ok]"]
+    WARN["Number = 0, Score = []\nTool_State = [3; 未找到对象。]"]
 
     INIT --> TRAIN
     INIT -. "训练模式" .-> ET --> TRAIN

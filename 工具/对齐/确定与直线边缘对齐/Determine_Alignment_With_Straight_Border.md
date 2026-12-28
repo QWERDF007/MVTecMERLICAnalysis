@@ -337,22 +337,22 @@ flowchart LR
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '16px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INIT["_Init(ToolHandle) / _Info()<br/>初始化字典句柄并向 Creator 宣告支持 roi_rect2 与训练模式"]
-    LOAD["_Load(ToolHandle, SerializedItems)<br/>恢复 Search_ROI 与 Reference_Segment"]
+    INIT["_Init(ToolHandle) / _Info()\n初始化字典句柄并向 Creator 宣告支持 roi_rect2 与训练模式"]
+    LOAD["_Load(ToolHandle, SerializedItems)\n恢复 Search_ROI 与 Reference_Segment"]
     INIT --> LOAD
 
-    ET["_Train_MouseMoved / _Train_MouseClicked<br/>easyTouch 悬停预览轮廓与 ROI，点击自动标定对比度/边宽/极性"]
-    DRAW["手动绘制或编辑 roi_rect2 / 替换 Training_Image<br/>触发 _Train_UpdateData / _Train_RemoveData"]
-    TRAIN["_Train(...) -> _Save(...)<br/>抽取红通道拟合 Reference_Segment 并持久化 serialized_item_0/1"]
+    ET["_Train_MouseMoved / _Train_MouseClicked\neasyTouch 悬停预览轮廓与 ROI，点击自动标定对比度/边宽/极性"]
+    DRAW["手动绘制或编辑 roi_rect2 / 替换 Training_Image\n触发 _Train_UpdateData / _Train_RemoveData"]
+    TRAIN["_Train(...) -> _Save(...)\n抽取红通道拟合 Reference_Segment 并持久化 serialized_item_0/1"]
 
     LOAD -. "进入训练模式" .-> ET --> TRAIN
     LOAD -. "进入训练模式" .-> DRAW --> TRAIN
 
-    EXEC["主执行 Determine_Alignment_With_Straight_Border(Image)<br/>校验 byte 图像并 access_channel 提取第 1 通道(红通道)"]
-    SEARCH["在固定 Search_ROI 内调用 create_metrology_model -> add_metrology_object_line_measure<br/>set_metrology_object_param (min_score, 'first', dist=2) -> apply_metrology_model"]
-    SOLVE["get_metrology_object_result 取 Found_Segment 与 Used_Edges<br/>point_line_to_hom_mat2d('rigid') 求解 2D 刚体矩阵 Alignment_Data"]
-    OUT["输出 Alignment_Data, Found_Segment, Reference_Segment, Search_ROI, Used_Edges<br/>Tool_State=[0, Ok] -> Default_Trigger"]
-    ERR["若边缘缺失/无法准确对齐/输入类型错误<br/>Tool_State 返回非零状态并标红节点"]
+    EXEC["主执行 Determine_Alignment_With_Straight_Border(Image)\n校验 byte 图像并 access_channel 提取第 1 通道(红通道)"]
+    SEARCH["在固定 Search_ROI 内调用 create_metrology_model -> add_metrology_object_line_measure\nset_metrology_object_param (min_score, 'first', dist=2) -> apply_metrology_model"]
+    SOLVE["get_metrology_object_result 取 Found_Segment 与 Used_Edges\npoint_line_to_hom_mat2d('rigid') 求解 2D 刚体矩阵 Alignment_Data"]
+    OUT["输出 Alignment_Data, Found_Segment, Reference_Segment, Search_ROI, Used_Edges\nTool_State=[0, Ok] -> Default_Trigger"]
+    ERR["若边缘缺失/无法准确对齐/输入类型错误\nTool_State 返回非零状态并标红节点"]
 
     LOAD --> EXEC
     TRAIN --> EXEC

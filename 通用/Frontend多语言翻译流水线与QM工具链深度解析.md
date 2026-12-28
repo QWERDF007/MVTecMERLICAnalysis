@@ -36,10 +36,10 @@
 
 ```mermaid
 flowchart LR
-  D["Designer: 本地化 → 选择语言..."] --> EXP["导出翻译文件 (.ts)<br/>Frontend@_<lang>.ts"]
+  D["Designer: 本地化 → 选择语言..."] --> EXP["导出翻译文件 (.ts)\nFrontend@_<lang>.ts"]
   EXP --> EDIT["Qt Linguist / 文本编辑器翻译"]
-  EDIT --> IMP["导入翻译文件 (.ts)<br/>存入 .mvapp <translations>"]
-  IMP --> RT["Frontend 启动 / MERLICLanguageComboBox 切换<br/>QTranslator install/remove 热更新"]
+  EDIT --> IMP["导入翻译文件 (.ts)\n存入 .mvapp <translations>"]
+  IMP --> RT["Frontend 启动 / MERLICLanguageComboBox 切换\nQTranslator install/remove 热更新"]
   BASE["内嵌 tools_*.qm + widgets_complete_*.qm"] --> RT
 ```
 

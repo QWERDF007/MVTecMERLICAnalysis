@@ -23,27 +23,27 @@
 ```mermaid
 flowchart TB
   subgraph Host["宿主层（MERLIC Creator / RTE / 诊断工具）"]
-    CRE["merlic_creator.exe<br/>dxgi.dll::CreateDXGIFactory"]
-    CSI["merlic_collect_support_information.exe<br/>POWRPROF.dll::PowerReadFriendlyName"]
-    INI["MERLIC5.ini [General]<br/>HalconDisableCudnnOptimization=true"]
+    CRE["merlic_creator.exe\ndxgi.dll::CreateDXGIFactory"]
+    CSI["merlic_collect_support_information.exe\nPOWRPROF.dll::PowerReadFriendlyName"]
+    INI["MERLIC5.ini [General]\nHalconDisableCudnnOptimization=true"]
   end
   subgraph Tools["深度学习工具层（7 工具: T6 6 + Deep OCR 1）"]
     T6["Classify / Detect_Anomalies / GC / Find_Objects / Segment / Count_DL"]
     DOCR["Read_Text_And_Numbers_With_Deep_Learning"]
   end
   subgraph HDPL["HDevelop 共享库层"]
-    TS["ToolShares.hdpl (xb=True)<br/>MeShares_Processing_Unit_* (5)<br/>MeShares_HandleOptimizedModel (1)"]
+    TS["ToolShares.hdpl (xb=True)\nMeShares_Processing_Unit_* (5)\nMeShares_HandleOptimizedModel (1)"]
     DLLIB["tools/.internal/dl/*.hdpl (223 全明文过程)"]
   end
   subgraph Engine["HALCON DL 算子与 AI² 插件层"]
-    HDL["halcondl.dll (熵 6.1177)<br/>imports: halcon.dll(570), libiomp5md(18)"]
-    OVL["hAI2ibOpenVINOLoader.dll<br/>(C ABI, delay-load 2)"]
-    OV["hAI2OpenVINO.dll<br/>(C++ ABI, static openvino 82)"]
-    TRT["hAI2ibTensorRT.dll<br/>(C ABI, delay-load TRT/CUDA)"]
+    HDL["halcondl.dll (熵 6.1177)\nimports: halcon.dll(570), libiomp5md(18)"]
+    OVL["hAI2ibOpenVINOLoader.dll\n(C ABI, delay-load 2)"]
+    OV["hAI2OpenVINO.dll\n(C++ ABI, static openvino 82)"]
+    TRT["hAI2ibTensorRT.dll\n(C ABI, delay-load TRT/CUDA)"]
   end
   subgraph TP["thirdparty 运行时层"]
-    CU["cuda12_8/ (17 DLL, ~4.15 GB)<br/>CUDA 12.8.1 / cuDNN 9.10.2.21 / TRT 10.12.0.36-12.9"]
-    OVTP["openvino/ (7 DLL + plugins.xml, ~79.5 MB)<br/>OpenVINO 2024.1.0 (CPU/GPU/NPU)"]
+    CU["cuda12_8/ (17 DLL, ~4.15 GB)\nCUDA 12.8.1 / cuDNN 9.10.2.21 / TRT 10.12.0.36-12.9"]
+    OVTP["openvino/ (7 DLL + plugins.xml, ~79.5 MB)\nOpenVINO 2024.1.0 (CPU/GPU/NPU)"]
   end
   CRE --> INI
   Tools --> TS --> HDL

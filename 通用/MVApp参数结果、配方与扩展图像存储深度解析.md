@@ -20,11 +20,11 @@
 
 ```mermaid
 flowchart LR
-    TOOL["工具参数 / 结果连接器<br/>(View::InterfaceIndicator 勾选暴露)"]
-    DOCK["InterfaceParametersDock<br/>QTreeView × 2（按 DT_* 分组）<br/>• MVAppParameterTable<br/>• MVAppResultTable + SaveRecipeButton"]
-    XML["merlic_program.xml<br/>&lt;Interface&gt;&lt;InterfaceParameter .../&gt;&lt;/Interface&gt;"]
-    MRCP["配方文件 .mrcp (JSON)<br/>仅覆盖 InputValues + 可选采集序列"]
-    RTE["MERLIC RTE / PLC / OPC UA<br/>/ REST / 数字 I/O"]
+    TOOL["工具参数 / 结果连接器\n(View::InterfaceIndicator 勾选暴露)"]
+    DOCK["InterfaceParametersDock\nQTreeView × 2（按 DT_* 分组）\n• MVAppParameterTable\n• MVAppResultTable + SaveRecipeButton"]
+    XML["merlic_program.xml\n&lt;Interface&gt;&lt;InterfaceParameter .../&gt;&lt;/Interface&gt;"]
+    MRCP["配方文件 .mrcp (JSON)\n仅覆盖 InputValues + 可选采集序列"]
+    RTE["MERLIC RTE / PLC / OPC UA\n/ REST / 数字 I/O"]
 
     TOOL --> DOCK --> XML
     XML --> MRCP --> RTE

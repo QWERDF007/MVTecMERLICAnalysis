@@ -500,3 +500,13 @@
   - `a8b_rfs_default.png`（`81,833` B，`232` 节点）：`Read_From_Serial_Interface`，无硬件 `连接=0`、`[0; 确定]`，`0.26 ms`；
   - `a8b_wts_default.png`（`82,372` B，`218` 节点）：`Write_To_Serial_Interface`，无硬件 `连接=0`、`数据=65`、`[0; 确定]`，`0.32 ms`。
 - **限制与未知项**：全部 `12` 个 `.mvtool` 共 `53` 段过程体均为 `<xb>` 加密未解密；出于只读边界与无串口硬件，未执行磁盘写入（`Write_*`）或真实 COM 口建链实测，未实测 `Add_Overlay_To_Image_MouseClicked` 的 `Text_Position_Y_Out max=100` 钳位行为。
+
+
+---
+
+## A9 阶段终态核验与会话闭环记录 `[观测事实]`
+
+- **REA 会话终态**：`binary_session` 实测 `open=False`、`evidence_records=334`、`retained_representation_bytes=75,457,472`、`cleanup_pending=False`、`persistence=memory`（`A0–A9` 收官期间未留存未关闭的原生会话；按批准方案 A 未将 `~75 MB` 便携包写入 Git 仓库，全部 Evidence ID 均已在本文完整归档）。
+- **只读与进程闭环**：全程严格只读访问 `D:\wt\MVTec\MERLIC-26.10`（未改安装文件、官方 `.mvapp` 或 `MERLIC5.ini`，`A8b` 写入类工具补拍零新增 `Me_*` 文件）；收官复检 `REMAINING_GUI=0`（无残留 `merlic_creator.exe` / `QtWebEngineProcess.exe`）。
+- **`Group` 容器证据复用**：`create_image_with_overlays.mvapp`（`ev_dda0bda0ad4ed0b613760c2d00a4be7524f7089361f483fdf8101499275f9dc0`）+ `scratch\p4_5_ovl_g_s1.png` + `help\manual\{zh-cn,en-us}\Content\Creator\Merlic_concepts\groups.html`。
+- **5 套审计脚本终态复跑**：`audit_mvtool_matrix.ps1`、`audit_manual_and_qi.ps1`、`audit_halcon_symbols.ps1`、`audit_doc_compliance.ps1`、`audit_links_and_assets.ps1` 全部通过（明细见 [全量工具审核差异汇总报告.md §14](./全量工具审核差异汇总报告.md)）。

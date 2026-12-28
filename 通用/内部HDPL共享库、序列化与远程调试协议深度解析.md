@@ -67,11 +67,11 @@
 ```mermaid
 sequenceDiagram
     participant HD as HDevelop IDE (远程调试端)
-    participant ENG as hdevenginecpp.dll<br/>(WS2_32 TCP :57786)
-    participant HOST as merlic_creator / merlic_rte<br/>(StartDebugServer)
-    participant WRAP as RemoteDebugWrapper.hdpl<br/>(28 个 Me_* 桩过程)
+    participant ENG as hdevenginecpp.dll — (WS2_32 TCP :57786)
+    participant HOST as merlic_creator / merlic_rte — (StartDebugServer)
+    participant WRAP as RemoteDebugWrapper.hdpl — (28 个 Me_* 桩过程)
 
-    Note over HOST: [General] HDevelopDebugServer=true<br/>HDevelopDebugPort=57786
+    Note over HOST: [General] HDevelopDebugServer=true — HDevelopDebugPort=57786
     HOST->>ENG: StartDebugServer() / SetWaitForDebugConnection(true)
     HD->>ENG: TCP 连接 :57786 附着工具过程
     ENG-->>WRAP: 触发断点 / 单步进入调用 Me_* 自定义算子

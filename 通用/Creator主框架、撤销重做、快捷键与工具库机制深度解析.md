@@ -25,17 +25,17 @@
 
 ```mermaid
 flowchart TB
-    SPLASH["QSplashScreen<br/>(启动闪屏 showMessage)"]
+    SPLASH["QSplashScreen\n(启动闪屏 showMessage)"]
     MW["QMainWindow (View::MerlicMainWnd)"]
     MB["QMenuBar (22 符号) + QActionGroup (8) + QShortcut (7)"]
-    TB["QToolBar × 4（与菜单栏同行）<br/>ProgramBar(新建/打开/保存) · ExecuteBar(F6/F5)<br/>ViewBar(Frontend Designer/RTE Setup) · RightmostToolBar(反馈)"]
-    SB["QStatusBar (View::ProfilingStatusBar + MVTecLogo)<br/>(状态提示 / 采集时间 / 处理耗时)"]
+    TB["QToolBar × 4（与菜单栏同行）\nProgramBar(新建/打开/保存) · ExecuteBar(F6/F5)\nViewBar(Frontend Designer/RTE Setup) · RightmostToolBar(反馈)"]
+    SB["QStatusBar (View::ProfilingStatusBar + MVTecLogo)\n(状态提示 / 采集时间 / 处理耗时)"]
 
-    DOCK_TF["Gui::DockWidget: ToolFlowDock<br/>(OverviewToolFlowTab -> View::ToolFlowView)"]
-    DOCK_TL["Gui::DockWidget: ToolDock<br/>(SearchLineEdit + View::ToolLibraryView)"]
-    DOCK_MP["Gui::DockWidget: InterfaceParametersDock<br/>(QTreeView: MVAppParameterTable / MVAppResultTable)"]
-    DOCK_IS["Gui::DockWidget: ImageSourceConfigurationDock<br/>(View::ImageSourceConfigurationTableView)"]
-    CENT["Central Widget: View::WorkspaceArea<br/>(QStackedWidget -> ToolWorkspace / ToolBoard)"]
+    DOCK_TF["Gui::DockWidget: ToolFlowDock\n(OverviewToolFlowTab -> View::ToolFlowView)"]
+    DOCK_TL["Gui::DockWidget: ToolDock\n(SearchLineEdit + View::ToolLibraryView)"]
+    DOCK_MP["Gui::DockWidget: InterfaceParametersDock\n(QTreeView: MVAppParameterTable / MVAppResultTable)"]
+    DOCK_IS["Gui::DockWidget: ImageSourceConfigurationDock\n(View::ImageSourceConfigurationTableView)"]
+    CENT["Central Widget: View::WorkspaceArea\n(QStackedWidget -> ToolWorkspace / ToolBoard)"]
 
     SPLASH -. "初始化完成后切换" .-> MW
     MW --> MB

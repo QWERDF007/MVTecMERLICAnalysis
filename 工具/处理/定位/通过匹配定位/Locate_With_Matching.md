@@ -193,12 +193,12 @@ flowchart LR
 ```mermaid
 %%{init: {'themeVariables': {'fontSize': '15px'}, 'flowchart': {'nodeSpacing': 22, 'rankSpacing': 28}}}%%
 flowchart TD
-    INIT["1. _Info() / _Init(ToolHandle)<br/>初始化句柄，打开工程时重绘 Training_Search_ROI"]
-    TRAIN["2. _Train_UpdateData -> _Train(...)<br/>create_shape_model / create_ncc_model（无缩放模型）"]
-    EXEC["3. Locate_With_Matching 主执行<br/>gen_rectangle2/reduce_domain -> find_shape_model / find_ncc_model"]
+    INIT["1. _Info() / _Init(ToolHandle)\n初始化句柄，打开工程时重绘 Training_Search_ROI"]
+    TRAIN["2. _Train_UpdateData -> _Train(...)\ncreate_shape_model / create_ncc_model（无缩放模型）"]
+    EXEC["3. Locate_With_Matching 主执行\ngen_rectangle2/reduce_domain -> find_shape_model / find_ncc_model"]
     CHK{"找到 >= 1 个实例?"}
     CAL{"Calibration_Data 非空?"}
-    WORLD["逐实例 vector_angle_to_rigid + affine_trans_contour_xld 生成轮廓<br/>批量 image_points_to_world_plane 转世界坐标并写入 Center_Points"]
+    WORLD["逐实例 vector_angle_to_rigid + affine_trans_contour_xld 生成轮廓\n批量 image_points_to_world_plane 转世界坐标并写入 Center_Points"]
     PIX["直接输出图像像素坐标 X=Col, Y=Row"]
     ERR["输出空元组, Tool_State 返回错误码 (未找到对象 / 匹配失败)"]
 
