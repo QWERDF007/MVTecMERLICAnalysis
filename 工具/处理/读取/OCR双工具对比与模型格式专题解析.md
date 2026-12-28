@@ -33,7 +33,7 @@
 | `dl\pretrained_deep_ocr_recognition_compact.hdl` | `9,996,008` B | `7608715124b144b1` | **`HDLMODEL`**（`00 02 00 01 00 02 00 07`） | Deep OCR（轻量可选） |
 | `dl\pretrained_deep_ocr_recognition.hdl` | `34,301,869` B | `273f4ac1b55e2ee5` | **`HDLMODEL`**（`00 02 00 01 00 02 00 07`） | Deep OCR（默认 / 示例实测） |
 
-> **关键观察 `[观测事实]`**：`detection` 两组 `.hdl` 的头部版本号字段均为 `00 02 00 06`，而 `recognition` 两组均为 `00 02 00 07`（清晰区分两类子网络架构版本）；`UniversalDeepLearning.occ` 内嵌 `UniversalV1.2Rej.trf` 训练文件标识（含 Reject 拒识类）。
+> **关键观察（已随阶段 `A3` 24 字节头核验修正） `[观测事实]`**：`detection` 两组 `.hdl` 的头部 bytes `8..19` 为 **`00 02 00 01 00 02 00 06 / 00 02 00 07`**（容器版本 `0x06`、子任务码 `0x07`），而 `recognition` 两组采用独立容器 **`00 02 00 01 00 02 00 07 / 00 00 00 00`**；`UniversalDeepLearning.occ` 内嵌 `UniversalV1.2Rej.trf` 训练文件标识（含 Reject 拒识类）。另 `A4` 核实 `Read_Text_And_Numbers_With_Deep_Learning` 的中文手册误将 `recognition` 写作 `reading`，且 `.qm` 混用 `- 检测` 与 `– 读取`。
 
 ---
 

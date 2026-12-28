@@ -287,3 +287,32 @@
 ### A3.3 实机截图归档核验（`6` 张正文铺图，零冗余 GUI 启动）
 - 已目视核验并拷入各工具 `./images/`：`p6_1_cls_s1.png`（`451,812` B）、`p6_6_da_s3.png`（`319,070` B）、`p6_2_gc_s1.png`（`232,839` B）、`p6_3_scr_s1.png`（`709,165` B）、`p6_4_seg_s1.png`（`344,537` B）、`p6_5_cdl_s1.png`（`224,389` B）。明确排除 `p6_6_da_s1.png`（上游 `Determine_Alignment_With_Matching`）与 `p6_6_da_s2.png`（上游 `Align_Image`）。
 - **限制与未知项**：`6` 个 `.mvtool` 全部 `43` 段过程体均为 `<xb>` 加密未解密；PE 导出存在性不证明运行时必然调用；未在本机实测 AI² `TensorRT(TM)` / `OpenVINO(TM)` 推理、OOD 扩展分类器、`_MouseMoved` 悬停浮窗、`segment_pills_by_shape.mvapp` 实机界面与工具内重新训练流程。
+
+
+---
+
+## A4 阶段 REA 证据复用索引与 `0/37` 实机补拍台账 `[观测事实]`
+
+> 说明：全部 `7` 份读取/OCR 相关 `.mvapp` 与 `4` 份 HALCON/AI² DLL 导出 Evidence 均已在当前会话保留，本阶段**零重复调用 REA**；仅对 `3` 个 `0/37` 零示例工具执行单次只读不保存 Creator 实机补拍（基于 `evaluate_ecc_200_print_quality.mvapp`，丢弃退出，`CLEANUP REMAINING=0`）。
+
+### A4.1 复用既有 REA Evidence ID 索引
+- **`.mvapp` 归档（`7/7` 全覆盖）**：
+  - `create_image_with_overlays.mvapp`：`ev_dda0bda0ad4ed0b613760c2d00a4be7524f7089361f483fdf8101499275f9dc0`
+  - `evaluate_ecc_200_print_quality.mvapp`：`ev_41ca528feaab237bbb5a901161c76d761e489b166252bb1a150b37eb6852468c`
+  - `read_barcode.mvapp`：`ev_197eee9484efe016d2830cf00d1a2f672bdabbc66290e088e8682ccee656f3d8`
+  - `read_best_before_date_with_orientation.mvapp`：`ev_e249877a08054ede92a52f6785d7507d66b37dc9f6e115054fe35f01ea6622f7`
+  - `read_lot_number_and_ECC200.mvapp`：`ev_4a924bece3cb80a90041e541e42eeb867bc09648d3774a91df5bc96da067aba3`
+  - `read_text_in_3d_height_images.mvapp`：`ev_02b69a4f54d64fe9283ba74cd1b8f08f9c05c7c193959ff987485c21f0874675`
+  - `verify_chip_number.mvapp`：`ev_f2b4e4d1a854207b378c55f4e5bd2b9814b1394d1b54078b1185e10b6750dfa4`
+- **DLL 导出符号（`audit_halcon_exports.json` 复核）**：
+  - `halconcpp.dll`（`ev_e6de4b7c...`）：`HBarCode`（`86` 符号）、`HDataCode2D`（`69` 符号）、`HTextModel`（`43` 符号）、`HOCRMlp`（`102` 符号）、`HOCRCnn`（`53` 符号）、`HDlModelOcr`（`CreateDeepOcr`/`ApplyDeepOcr`/`GetDeepOcrParam`/`SetDeepOcrParam`/`ReadDeepOcr`/`WriteDeepOcr`）；
+  - `halcon.dll`（`ev_5e4c1251...`）：`HHandleTypeDLModelOcrRef`、`HIODLMODELOCR_MAGIC_BYTES`、`IPOCRCNNPreProcInputImage`；
+  - `halcondl.dll`（`ev_8007f38b...`）：`HDLModuleGetSymbol`。
+
+### A4.2 实机截图归档与 `0/37` 补拍（`PID=29552`，丢弃退出）
+- **复用既有 `p5_*.png`（`5` 张，排除误标 `08_read_barcode_main.png`）**：`p5_1_rbc_s1.png`（`228,780` B）、`p5_2_eccpq_s1.png`（`97,545` B）、`p5_3_lot_a_s1.png`（`558,982` B）、`p5_4_ocr3d_s3.png`（`108,779` B）、`p5_5_deepocr_s1.png`（`311,921` B）。
+- **新增 `0/37` 补拍（真实鼠标双击 `RealDblClick`，`CLEANUP REMAINING=0`）**：
+  - `a4_qr_default.png`（`84,729` B，`251` UIA 节点）：`Read_QR_Code`，默认 `QR 码` / `Expected=1` / `Tool_State=3` / `8.23 ms`；
+  - `a4_aztec_default.png`（`83,411` B，`244` UIA 节点）：`Read_Aztec_Code`，默认 `Expected=1` / `Tool_State=3` / `3.26 ms`；
+  - `a4_pdf417_default.png`（`83,046` B，`244` UIA 节点）：`Read_PDF417`，默认 `Expected=1` / `Tool_State=3` / `8.51 ms`。
+- **限制与未知项**：全部 `7` 个 `.mvtool` 共 `81` 段过程体均为 `<xb>` 加密未解密；`3` 个 `0/37` 工具因无随附实码示例仅实拍未检出态（`Tool_State=3`），未实测其解码成功态与 `Print_Quality_Features` 标签差异；首次 `PostMessage` 双击未触发插入，目视核验拦截后改用 `RealDblClick` 重拍成功。
