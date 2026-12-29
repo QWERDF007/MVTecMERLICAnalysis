@@ -615,3 +615,18 @@
 | `bin\x64-win64\merlic_frontend.exe` | `d5daff7f845d7ebde5b089a68a89e389151335c0e46fdd5c16177d5b67f421ba` | `inspect_pe_resources` `ev_59ee01d3d578254b945934eeb0c71ea854ba017ab89113ef6b10ae86d215e2dd`（`complete`，`43` 项资源 / `3` `icon_groups`） | `38` `RT_ICON` (`id:3`) + `3` `RT_GROUP_ICON` (`id:14`) + `1` `RT_VERSION` (`684` B, offset `55,228,672`) + `1` `RT_MANIFEST` (`1,222` B, offset `55,229,360`)；**无自定义 QML 资源项** |
 
 - **本阶段新增截图归档（`scratch/ → 通用/images/`）**：`p7_1_dee_designer.png`（`91,029` B）、`p7_2_led_designer.png`（`97,516` B）、`p7_1_dee_tab2.png`（`82,968` B）、`p4_5_ovl_g_s1.png`（`333,667` B）。
+
+### R4.1 阶段 `R4` 隔离运行时边界实测与产物 REA 熵核验台账 `[观测事实]`
+
+> **隔离与清理核验**：全部实测在 `scratch\r4_sandbox\` 副本 `.mvapp` 与 `-WorkingDirectory scratch\r4_sandbox` 下完成；运行前后对比 `D:\wt\MVTec\MERLIC-26.10`（根目录 / `bin\x64-win64\` / `examples\mvapps\` 共 `167` 文件）**`INSTALL_DIFF=0 (100% CLEAN)`**；退出后 **`CLEANUP REMAINING=0`**。本批新增 `3` 份 REA `inspect_byte_entropy` 记录（会话记录总数 `388 → 391`）。
+
+| 探针 / 目标产物 | 大小 / SHA-256 | REA `inspect_byte_entropy` Evidence ID / 关键实证 | 闭环结论 |
+| :--- | :--- | :--- | :--- |
+| **T1** `Add_Overlay_To_Image_MouseClicked`（`t1_overlay.mvapp`） | 截图 `r4_overlay_click.png`（`308,351` B） | Windows UIA + `RealClick` `(1016, 615)`（`HalconWdg` `685,293,601×403` 约 `55%W, 80%H`） | `R4_CLICK_TEST` 由左上角 `(50,50)` 移至右下角约 `80%` 高度处（远大于 `100`，`7.24 ms`，`[0; 确定]`），**证伪 `Text_Position_Y_Out max=100` 运行期钳位** |
+| **T2** `Invert_Gray_Values`（`t2_invert_v4.mvapp`） | `r4_invert_real_props.png`（`100,523` B）<br>`r4_invert_uint2_props.png`（`123,931` B） | `Get_Image_Properties` 串联实测（`uint2` 原始视差 `640×480` + `real` 调平高度图 `46x×35x`） | 输出保留 `ui...`（`uint2`，`0.24 ms`）与 `re...`（`real`，`0.26 ms`），均 `[0; 确定]`；**证实 `<docu>` `Inverted_Image=byte` 滞后** |
+| **T3** `Determine_Data_History`（`t3_ddh.mvapp`） | `r4_ddh_f6_step3.png`（`85,045` B）<br>`r4_ddh_reset_after.png`（`84,885` B） | `Lower=88.6, Upper=88.8` 连续 `F6` + `ParameterQuickIncrease.Reset` | `F6 #1/#3` 累积 `长度=3/9`；`Reset` 瞬时清空至 `0` 并自动复位为 `0`，随后 `F6 #4` 写入 `3` 样本；**重大发现：`Percent_Good/Bad` 实测输出浮点小数**（`66.6...`/`33.3...`/`55.5...`/`44.4...`），而非 `<docu>` 的 `integer` |
+| **T4** `sub_ne2\r4_ne2.hobj`（非空 `#80` 写入） | `2,293` B<br>`83a66fb5706412cdb0684fedd110eec9a7d2e88cb44ee77dc75782bfa15029f7` | `ev_cd4a55993f80cc6a10714df3f163c1e3449a032b1d87657d3b3b100a731a214f`（熵 **`5.5202`**，`runs=[]`） | 头 `48-4F-42-4A-00-03-...-03-...`、尾 `48-4F-42-4A`；`#94` 回读 `已选取=3`、`所有=1`、`[26496.0...`（`0.77 ms`，`r4_wrf_hobj_loopback.png`） |
+| **T4** `sub_ne2\r4_ne2.reg`（非空 `#80` 写入） | `2,232` B<br>`da2181b3a4f35714a8f661bbc4251110197b8991545c8628fbb39cd2d9e26f3b` | `ev_41117e4395637a2161d2ac7bf8884694b45d6e68a9c59fb982014b54ea35e59c`（熵 **`5.4038`**，`runs=[]`） | 头 `FF-FF-FF-FF-00-00-01-2F...`（较 `.hobj` 少 `61` B，尾 20 B 一致）；`#95` 回读 `已选取=3`、`所有=1`、`[26496.0...`（`0.87 ms`，`r4_rrf_reg_loopback.png`） |
+| **T4** `sub\r4_test.hobj`（空区域对照） | `19` B<br>`9f6834821bbbcba4f6e9bce88c0b065309e89ba114b57822db5e60fb910a7e5f` | `ev_e9e07460168fd5b2940337af095db005400ff521b42e869f567bc959e448588e`（熵 **`2.0785`**，`runs=[]`） | 空容器 `48-4F-42-4A-00-03-00..00-48-4F-42-4A`；对照空 `r4_test.reg` 为 `0` B（均 `[0; 确定]`） |
+
+- **限制与未知项**：REA 原生 `observe_native_ui` 仅支持 macOS，Windows 实机操作由 UIA + `RealClick`/`RealDblClick` + `PrintWindow` 完成；窄参数框显示存在前缀/小数截断（如 `ui...`/`re...`/`66.6...`/`26496.0...`），未通过 Frida/内存读取抓获未截断内部值；`int1`/`int2`/`int4`/`int8`、`Create_Directories=0` 报错码与 `Buffer_Size` 满载滑窗淘汰尚未实测。

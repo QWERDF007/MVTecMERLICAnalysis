@@ -12,9 +12,9 @@
 
 | 证据类别 | 实证范围 |
 | :--- | :--- |
-| **`[观测事实]`** | `Write_Region_To_File.mvtool` 全部 `3` 个公开过程（无 `_Init`）与 `<docu>`；`tools_zh_CN.qm` 全量 `7` 词条；双语手册与 `quick_info`（明确警示“插入工具后立即写入文件”）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读实机面板 `a8b_wrf_default.png`。 |
-| **`[机制级推断]`** | `<xb>` 过程体内部在 `Create_Directories=1` 时调用 `MakeDir` 递归建目录，随后按 `.hobj`/`.reg` 扩展名调用 `WriteObject` 或 `WriteRegion` 持久化输入 `Region`（可能借 `Image` 域校验或对齐画布参考尺寸）。 |
-| **`[未知项]`** | 全部 `3` 段过程体均为 `<xb>` 加密；出于对 `D:\wt\MVTec\MERLIC-26.10` 的严格只读原则，本轮未连接实图/区域执行磁盘写入实测。 |
+| **`[观测事实]`** | `Write_Region_To_File.mvtool` 全部 `3` 个公开过程（无 `_Init`）与 `<docu>`；`tools_zh_CN.qm` 全量 `7` 词条；双语手册与 `quick_info`（均警示“插入工具后立即写入文件”）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读面板 `a8b_wrf_default.png`；**阶段 `R4` 隔离沙箱双格式实测**：`Create_Directories=1` 自动建目录，空区域写出 `r4_test.hobj`（`19` B，REA `ev_e9e07460...`，熵 `2.0785`）与 `r4_test.reg`（`0` B，`[0; 确定]`）；接入 `#80 Separate Clusters` 非空区域（`3` 区域）写出 `r4_ne2.hobj`（`2,293` B，REA `ev_cd4a5599...`，熵 `5.5202`）与 `r4_ne2.reg`（`2,232` B，REA `ev_41117e43...`，熵 `5.4038`），经 `Read_Region_From_File` + `Evaluate_Regions` 回读一致（`r4_wrf_hobj_loopback.png`）。 |
+| **`[机制级推断]`** | `<xb>` 过程体内部在 `Create_Directories=1` 时调用 `MakeDir` 递归建目录，随后按 `.hobj`/`.reg` 扩展名调用 `WriteObject` 或 `WriteRegion` 持久化输入 `Region`（`r4_ne2.hobj` 比 `r4_ne2.reg` 多 `61` B 且末尾 20 B 载荷完全相同，证实两者共享底层游程编码数据而 `.hobj` 外包 `HOBJ\x00\x03` 容器头尾）。 |
+| **`[未知项]`** | 全部 `3` 段过程体均为 `<xb>` 加密；未实测 `Create_Directories=0` 时目标父目录缺失返回的 `Tool_State` 错误码，亦未实测无写权限路径报错文案。 |
 
 ---
 
@@ -48,6 +48,10 @@ flowchart LR
 实机观测（`a8b_wrf_default.png`，`216` UIA 节点，**`0.28 ms`**，`工具状态=[0; 确定]`）：
 - 顶部默认 `文件名称=Me_region.hobj`、**`创建目录=0`**（`<docu>` 未声明 `<default_value>`，但实机 UI 明确初始化为 `0`），`区域` 未连线，`当前文件名称=`（空）；
 - 补拍前后已核查 `D:\wt\MVTec\MERLIC-26.10\` 根目录、`bin\x64-win64\`、`examples\mvapps\` 与隔离目录 `a8b_sandbox_cwd\`，均**零新增 `Me_*` 文件**。
+
+#### 图 1b：`R4` 隔离目录 `.hobj` 写→读→面积评估闭环实测（`已选取=3`、`所有=1`）
+
+![Write_Region_To_File R4 隔离沙箱 .hobj 闭环评估](./images/r4_wrf_hobj_loopback.png)
 
 ### 2.2 区域持久化与自动建目录原理图
 
@@ -129,9 +133,19 @@ sequenceDiagram
 
 ---
 
-## 5. 内存态测试案例（`0/37` 官方示例未命中）
+## 5. 内存态测试与 `R4` 隔离沙箱写→读双格式闭环实测
 
-- 在只读会话中、**隔离工作目录 `a8b_sandbox_cwd` 且不连接 `Region` 输入**下插入 `Write_Region_To_File`，实测 **`0.28 ms`**、`Tool_State=[0; 确定]`、`创建目录=0`；补拍后确认安装目录与隔离目录均零新增 `Me_*` 文件。
+- **内存态默认面板**（`0/37` 官方示例未命中）：在只读会话、隔离工作目录 `a8b_sandbox_cwd` 且不连接 `Region` 下插入，实测 **`0.28 ms`**、`Tool_State=[0; 确定]`、`创建目录=0`，零新增 `Me_*` 文件。
+- **`R4` 隔离沙箱双格式落盘与 REA 熵核验**（全程位于 `scratch\r4_sandbox\`，运行前后安装目录快照 `INSTALL_DIFF=0`）：
+
+| 场景 / 产出文件 | 字节数 / SHA-256 前缀 | REA `inspect_byte_entropy` / 熵 | 头尾魔数特征与回读结果 |
+| :--- | :---: | :--- | :--- |
+| **空区域** `sub\r4_test.hobj` | `19` B / `9f683482...` | `ev_e9e07460...` / **`2.0785`** | `48-4F-42-4A-00-03-00..00-48-4F-42-4A`（空 `HOBJ` 容器） |
+| **空区域** `sub\r4_test.reg` | **`0` B** | —（空文件） | 零字节，`Tool_State=[0; 确定]`，无报错 |
+| **非空 `#80`** `sub_ne2\r4_ne2.hobj` | **`2,293` B** / `83a66fb5...` | `ev_cd4a5599...` / **`5.5202`** | `48-4F-42-4A-00-03-...-03-...-48-4F-42-4A`；`#94` 回读 `已选取=3`、`所有=1`、`[26496.0...`（`0.77 ms`） |
+| **非空 `#80`** `sub_ne2\r4_ne2.reg` | **`2,232` B** / `da2181b3...` | `ev_41117e43...` / **`5.4038`** | `FF-FF-FF-FF-00-00-01-2F...`（较 `.hobj` 少 `61` B，尾 20 B 一致）；`#95` 回读 `已选取=3`、`所有=1`、`[26496.0...`（`0.87 ms`） |
+
+> 注：非空测试须保持有向无环图前向连线（`#80` `PosRow=5` → `#90/#92` `PosRow=6`），若 `PosRow` 反向会被 Creator 忽略连线并按空区域落盘；上游 `#81` 按 `[1368.21, 50182.14]` 过滤后接受 `1` 大簇，而 `#94/#95` 放宽至 `[1, 1000000]` 故完整验证 `3` 个落盘区域全部保真回读。
 
 ---
 
@@ -154,4 +168,4 @@ sequenceDiagram
 | :--- | :--- |
 | D1 契约 / D2 符号 | `3/3` 过程（无 `_Init`）、`6` 主端口；`3/3` 候选 C++ 符号命中 `halconcpp.dll` |
 | D3 手册 / D4 `.qm` | 记录即插即写警示与 `Create_Directories` 无默认声明；`7` `.qm` 词条无错译；`26.10.0` RN `0` 命中 |
-| D5–D7 图表与卫生 | `./images/a8b_wrf_default.png` 正文独立铺图；`4` 类 Mermaid 图齐全（`0` HTML 标签、`0` 表格内嵌图） |
+| D5–D7 图表与卫生 | `./images/a8b_wrf_default.png` 与 `./images/r4_wrf_hobj_loopback.png` 正文独立铺图；`4` 类 Mermaid 图齐全（`0` HTML 标签、`0` 表格内嵌图） |

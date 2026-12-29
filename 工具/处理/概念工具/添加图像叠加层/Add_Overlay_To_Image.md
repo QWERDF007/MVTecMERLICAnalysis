@@ -11,9 +11,9 @@
 
 | 证据类别 | 实证范围 |
 | :--- | :--- |
-| **`[观测事实]`** | `Add_Overlay_To_Image.mvtool` 全部 `5` 个公开过程签名与 `<docu>` 契约；`tools_zh_CN.qm` 全量 `31` 词条；`create_image_with_overlays.mvapp`（`ev_dda0bda0...`）双节点串联实机截图 `p8_3_ovl2_s2.png`（`#9 Add Code 39 Overlays`，`6.45 ms`）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名。 |
+| **`[观测事实]`** | `Add_Overlay_To_Image.mvtool` 全部 `5` 个公开过程签名与 `<docu>` 契约；`tools_zh_CN.qm` 全量 `31` 词条；`create_image_with_overlays.mvapp`（`ev_dda0bda0...`）双节点串联实机截图 `p8_3_ovl2_s2.png`（`#9 Add Code 39 Overlays`，`6.45 ms`）；**阶段 `R4` 隔离实机点击实测 `r4_overlay_click.png`（`Text_Position_Y` 未被钳位至 `100`）**；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名。 |
 | **`[机制级推断]`** | `<xb>` 加密体内部通过离屏图形渲染或像素绘入算子（如 `PaintRegion`、`PaintXld`、`OverpaintRegion`、`DispText` / `DumpWindowImage`）合成带区域、XLD 轮廓与文本标注的 RGB 结果图像，并在输入 `Alignment_Data` 时经 `HomMat2dIdentity` / `AffineTransRegion` / `AffineTransContourXld` 实施坐标变换。 |
-| **`[未知项]`** | 全部 `5` 段过程体均为 `<xb>` 加密，未反汇编或挂载 Frida 抓参；本轮未模拟画布点击实测 `Add_Overlay_To_Image_MouseClicked` 的 `Text_Position_Y_Out` 是否被运行期钳位在 `100`；多字体（除 `default` 外）在无窗口离屏环境下的回退机制未实测。 |
+| **`[未知项]`** | 全部 `5` 段过程体均为 `<xb>` 加密，未反汇编或挂载 Frida 抓参；`MouseClicked` 实测时沙箱副本未保存回传精确整数像素坐标（仅通过 `HalconWdg` 几何比例与画面位置确认 `Y` 远大于 `100`）；多字体（除 `default` 外）在无窗口离屏环境下的回退机制未实测。 |
 
 ---
 
@@ -49,6 +49,12 @@ flowchart LR
 - 上游 `#8 Add EAN-13 Overlay`（`216` 节点，`6.87 ms`）先在原图烧录绿色 EAN-13 边框与 `5025232758623` 文本；
 - 本节点 `#9 Add Code 39 Overlays` 串联接收 `#8` 的 `结果图像`、两路 `Read_Bar_Code` 的轮廓与解码文本，以及工具组 `#5 Extract Positions` 的 `X/Y` 坐标数组，再叠加 `3` 条青色 Code 39 框与白底黑字标签（`KX-NT551NE-B`、`%3KBCA003345`、`0080F049A620`）；
 - 右侧 `QuickInfo` 面板显式展示**概念工具（Concept Tool）提示框**，提示未来版本可能变更且不保证兼容。
+
+#### 图 2：`R4` 隔离实测 `MouseClicked` 画布点击 `Y ≈ 80%`（证伪 `max=100` 运行期钳位）
+
+![Add_Overlay_To_Image R4 画布点击 Y 大于 100 实测](./images/r4_overlay_click.png)
+
+实测说明（`t1_overlay.mvapp` 沙箱副本，基于 `adapt_brightness_for_measuring.mvapp` 接入 `#90 R4 Overlay Click`，初始 `Text="R4_CLICK_TEST"`、`Text_Position_X=50`、`Text_Position_Y=50`，**`11.36 ms`** 位于左上角）：在 `Gui::HalconWdg`（`685,293,601×403`）约 `(55% W, 80% H)`（屏幕坐标 `(1016, 615)`）触发真实左键点击后，`R4_CLICK_TEST` 红字白框立即移至 `engine_part_1` 右下角（约 `80%` 图像高度处，远大于 `100`，**`7.24 ms`**，`[0; 确定]`）。由此**证实 `Add_Overlay_To_Image_MouseClicked` 的 `Text_Position_Y_Out max=100` 仅属 `<docu>` 契约笔误，运行期并未实施钳位**。
 
 ### 2.2 叠加层合成与对齐变换原理图
 
@@ -130,7 +136,7 @@ flowchart TD
 
 </details>
 
-> **契约 Bug `[观测事实]`**：在 `Add_Overlay_To_Image_MouseClicked` 中，`Text_Position_X_Out` 声明 `min=0 max=1600`，而 **`Text_Position_Y_Out` 误写为 `min=0 max=100`**（明显笔误，疑似少打一个 `6` 或 `0`）。
+> **契约 Bug `[观测事实]`**：在 `Add_Overlay_To_Image_MouseClicked` 中，`Text_Position_X_Out` 声明 `min=0 max=1600`，而 **`Text_Position_Y_Out` 误写为 `min=0 max=100`**（明显笔误，疑似少打一个 `6` 或 `0`）；且 `MouseCoordinateX` 为 `integer` 而 `MouseCoordinateY` 为 `real`。经阶段 `R4` 实测（`r4_overlay_click.png`）证实该 `max=100` **不会在运行期钳位 Y 坐标**。
 
 ### 3.3 全生命周期时序图
 
@@ -204,4 +210,4 @@ sequenceDiagram
 | :--- | :--- |
 | D1 契约 / D2 符号 | `5/5` 过程、`17` 主端口已核对；`14/14` 候选 C++ 符号命中 `halconcpp.dll` |
 | D3 手册 / D4 `.qm` | 记录 `3` 项原厂缺陷（`QI` 残留、`#00000080` 漏字、`Y_Out max=100`）；`26.10.0` RN `0` 命中 |
-| D5–D7 图表与卫生 | `./images/p8_3_ovl2_s2.png` 正文独立铺图；`4` 类 Mermaid 图齐全（`0` HTML 标签、`0` 表格内嵌图） |
+| D5–D7 图表与卫生 | `./images/p8_3_ovl2_s2.png` 与 `./images/r4_overlay_click.png` 正文独立铺图；`4` 类 Mermaid 图齐全（`0` HTML 标签、`0` 表格内嵌图） |

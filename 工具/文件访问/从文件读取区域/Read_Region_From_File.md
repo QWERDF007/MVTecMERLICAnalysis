@@ -12,9 +12,9 @@
 
 | 证据类别 | 实证范围 |
 | :--- | :--- |
-| **`[观测事实]`** | `Read_Region_From_File.mvtool` 全部 `4` 个公开过程与 `<docu>`；`tools_zh_CN.qm` 全量 `5` 词条；双语手册与 `quick_info`（均支持 `.hobj` / `.reg`）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读实机面板 `a8b_rrf_default.png`。 |
+| **`[观测事实]`** | `Read_Region_From_File.mvtool` 全部 `4` 个公开过程与 `<docu>`；`tools_zh_CN.qm` 全量 `5` 词条；双语手册与 `quick_info`（均支持 `.hobj` / `.reg`）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读实机面板 `a8b_rrf_default.png`；**阶段 `R4` 隔离沙箱双格式回读实测**：成功回读 `Write_Region_To_File` 产出的 `r4_ne2.hobj`（`2,293` B，REA `ev_cd4a5599...`）与 `r4_ne2.reg`（`2,232` B，REA `ev_41117e43...`），下游 `#94`/`#95` 均验收 **`3` 区域**、`特征值=[26496.0...`、`Tool_State=[0; 确定]`（`r4_rrf_reg_loopback.png`）；空 `r4_test.hobj`（`19` B，`ev_e9e07460...`）与 `0` B `r4_test.reg` 回读亦返回 `[0; 确定]`。 |
 | **`[机制级推断]`** | `<xb>` 过程体内部通过 `FileExists` 检查路径存在性，再按扩展名调用 `ReadRegion`（`.reg`）或 `ReadObject`（`.hobj`）反序列化 HALCON 游程编码区域。 |
-| **`[未知项]`** | 全部 `4` 段过程体均为 `<xb>` 加密；未实测读取 `.hobj` 中实际保存为图像/XLD 而非区域对象时的 `Tool_State` 错误文案。 |
+| **`[未知项]`** | 全部 `4` 段过程体均为 `<xb>` 加密；未实测读取 `.hobj` 中实际保存为图像/XLD 而非区域对象时的 `Tool_State` 错误文案；窄框截断显示 `[26496.0...`（未保存获得 3 个区域全部精确浮点面积值）。 |
 
 ---
 
@@ -48,6 +48,10 @@ flowchart LR
 实机观测（`a8b_rrf_default.png`，`192` UIA 节点，**`0.19 ms`**，`工具状态=[0; 确定]`）：
 - 左侧工具库分类名为 **`文件访问权限 -> 从文件读取区域`**；
 - 默认 `文件名称=Me_region.hobj`，在磁盘不存在该文件的情况下初始仍显示 `当前文件名称=`（空）与 `[0; 确定]`。
+
+#### 图 1b：`R4` 隔离目录 `.reg` 回读与面积评估闭环实测（`已选取=3`、`所有=1`）
+
+![Read_Region_From_File R4 隔离沙箱 .reg 回读评估](./images/r4_rrf_reg_loopback.png)
 
 ### 2.2 游程编码区域文件格式原理图
 
@@ -125,9 +129,13 @@ sequenceDiagram
 
 ---
 
-## 5. 内存态测试案例（`0/37` 官方示例未命中）
+## 5. 内存态测试与 `R4` 双格式回读实测（`0/37` 官方示例未命中）
 
 - 在只读会话中通过工具库搜索插入 `Read_Region_From_File`，默认 `Me_region.hobj` 不存在时实测 **`0.19 ms`**、`Tool_State=[0; 确定]`、`当前文件名称` 为空。
+- **`R4` 隔离沙箱 `.hobj` / `.reg` 双格式回读对照**（全程位于 `scratch\r4_sandbox\`，与配对 [Write_Region_To_File.md](../将区域写入文件/Write_Region_To_File.md) 联测，安装目录零改动）：
+  - **非空 `r4_ne2.hobj`**（`2,293` B，REA `ev_cd4a5599...`，熵 `5.5202`）→ `#94` 评估 **`已选取=3`、`所有区域已被接受=1`、`[26496.0...`**，`0.77 ms`，`[0; 确定]`；
+  - **非空 `r4_ne2.reg`**（`2,232` B，REA `ev_41117e43...`，熵 `5.4038`）→ `#95` 评估 **`已选取=3`、`所有区域已被接受=1`、`[26496.0...`**，`0.87 ms`，`[0; 确定]`；
+  - **空 `r4_test.hobj`**（`19` B，`ev_e9e07460...`）与 **`0` B `r4_test.reg`** 均正常返回空区域与 `[0; 确定]`。
 
 ---
 
@@ -150,4 +158,4 @@ sequenceDiagram
 | :--- | :--- |
 | D1 契约 / D2 符号 | `4/4` 过程、`4` 主端口；`3/3` 候选 C++ 符号命中 `halconcpp.dll` |
 | D3 手册 / D4 `.qm` | 双语手册与 `5` `.qm` 词条核对无错译；`26.10.0` RN `0` 命中 |
-| D5–D7 图表与卫生 | `./images/a8b_rrf_default.png` 正文独立铺图；`4` 类 Mermaid 图齐全（`0` HTML 标签、`0` 表格内嵌图） |
+| D5–D7 图表与卫生 | `./images/a8b_rrf_default.png` 与 `./images/r4_rrf_reg_loopback.png` 正文独立铺图；`4` 类 Mermaid 图齐全（`0` HTML 标签、`0` 表格内嵌图） |

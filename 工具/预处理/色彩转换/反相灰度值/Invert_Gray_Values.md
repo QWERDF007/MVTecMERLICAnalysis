@@ -9,9 +9,10 @@
   - `.mvtool` 明文 `<interface>`/`<docu>` 契约与 `2` 个过程签名。
   - 复用 `halconcpp.dll` 导出表（`ev_e6de4b7c7604209c0d7c97c760c0635a533b2e1181830d45bbd074cdbc1a2f4b`）与 `classify_pills.mvapp`（`ev_5b1492e6a9642e2f51ce7f1a4979d2069662b0ab51a0c17a667bca72252d5e35`）。
   - **重大实机发现**（`a7a_igv_live.png`，`168` 节点，`Tool_State=[0; 确定]`，**`0.57 毫秒`**）：尽管 `.mvtool` `<docu>` 将 `Image` 和 `Inverted_Image` 均标为 `multichannel="false"`，实机直连 `classify_pills.mvapp` 3 通道 RGB 彩图时**直接逐通道反相并输出彩色负片**（蓝白胶囊变为棕黄胶囊、黑底变白底）。
+  - **阶段 `R4` 非 8 位像素类型隔离实测**（`t2_invert_v4.mvapp`，基于 `check_correct_filling_in_3d_height_images.mvapp` 串联 `Get_Image_Properties`）：直连 `#30` 原始 `640×480` 单通道视差图（`像素类型` 显示 `ui...`）经 `#93` 反相后输出仍为 `640×480` 单通道 `ui...`（`uint2`，`1.31 ms` / 属性 `0.24 ms`，`[0; 确定]`）；直连 `#34 Level_Surface` 浮点高度图（`46x×35x` 单通道）经 `#90` 反相后输出仍为单通道 `re...`（`real`，`0.56 ms` / 属性 `0.26 ms`，`[0; 确定]`）——**证实 `<docu>` 标注 `Inverted_Image` 仅 `byte` 已明显失实**。
   - 官方 `en-us`/`zh-cn` 手册、`quick_info` 与 `tools_zh_CN.qm`（`4` 条）核验；`26.10.0` `release_notes.html` **`0`** 处点名。
-- **`[机制级推断]`**：依据 `halconcpp.dll` 导出 `InvertImage` 与实机彩图负片表现，推断底层直接调用 `InvertImage`（逐通道取补）。
-- **`[未知项]`**：`2` 段 `<xb>` 加密体未解密；未实测 `int1`/`int2`/`uint2`/`real` 等非 8 位输入时的输出像素类型是保留原类型还是截断为 `byte`。
+- **`[机制级推断]`**：依据 `halconcpp.dll` 导出 `InvertImage` 与实机彩图/`uint2`/`real` 负片表现，推断底层直接调用 `InvertImage`（逐通道原类型取反）。
+- **`[未知项]`**：`2` 段 `<xb>` 加密体未解密；`int1`/`int2`/`int4`/`int8` 整数有符号变体未逐一实测；属性面板 `像素类型` 窄框截断为前缀 `ui...` 与 `re...`（未抓到未截断字符串）。
 
 ## 1. 宿主与算法分工（架构视图）
 
@@ -45,10 +46,23 @@ flowchart LR
 
 实测现象：胶囊原亮白偏蓝区域反相为棕黄暗部，原深黑背景反相为亮白背景，原表面黑斑缺陷反相为亮白点；`Tool_State=[0; 确定]`；耗时 **`0.57 毫秒`**。
 
+#### 图 2b：`R4` 隔离实测 `real` 高度图反相后 `Get_Image_Properties` 回读
+
+![Invert_Gray_Values R4 real 浮点高度图反相属性](./images/r4_invert_real_props.png)
+
+实测说明：串联 `#34 Level_Surface -> #90 R4 Invert Real (0.56 ms) -> #91 R4 Props After Real Invert (0.26 ms)`，下游 `通道=1`、`像素类型=re...`（`real`，因正高度取反为负值而在显示控件中呈现高亮白底，原负值暗斑保持深色），`Tool_State=[0; 确定]`。
+
+#### 图 2c：`R4` 隔离实测 `uint2` 原始视差图反相后 `Get_Image_Properties` 回读
+
+![Invert_Gray_Values R4 uint2 视差图反相属性](./images/r4_invert_uint2_props.png)
+
+实测说明：串联 `#30 Acquire_Image_From_File -> #93 R4 Invert Raw (1.31 ms) -> #94 R4 Props After Raw Invert (0.24 ms)`，与输入侧 `#92` 对照尺寸均 `640×480`、`通道=1`、`像素类型=ui...`（`uint2`），黑底反相为白底且保留 16 位无符号类型，`Tool_State=[0; 确定]`。
+
 ### 2.3 核心数学公式原理
 
 - `byte`（无符号 8 位）：$g'(r, c) = 255 - g(r, c)$（3 通道 RGB 逐通道计算）；
-- 有符号/浮点类型：`InvertImage` 按对应类型对称域取反（`[未知项]`：本轮未实测 `int1`/`int2`/`uint2`/`real` 输入的真实输出像素类型）。
+- `uint2`（无符号 16 位）：$g'(r, c) = 65535 - g(r, c)$（`R4` 实测保留 `ui...` 类型）；
+- `real` / 有符号整数类型：按类型对称域取反 $g'(r, c) = -g(r, c)$（`R4` 实测 `real` 输入保留 `re...` 类型）。
 
 #### 图 ②：灰度与 RGB 逐通道反相原理图
 
@@ -83,7 +97,7 @@ flowchart TD
 | :--- | :--- | :---: | :--- | :--- |
 | `Image` | 图像 | `io` | `byte\|int1\|int2\|uint2\|int4\|int8\|real` / `image` | `mc=false`，**实测兼容 RGB 3 通道** |
 | `ToolHandle` | `ToolHandle` | `ic` | `integer` / `tool_handle` | 宿主注入 |
-| `Inverted_Image` | 已反相的图像 | `oo` | `byte` / `image` | `mc=false`，**实测输出 RGB 负片** |
+| `Inverted_Image` | 已反相的图像 | `oo` | `byte` / `image` | `mc=false`，**实测保留 RGB / `uint2`(`ui...`) / `real`(`re...`) 原类型** |
 
 ### 3.3 全生命周期交互时序图
 
@@ -125,7 +139,7 @@ sequenceDiagram
 
 | 核对项 | 文档 / 注解 | 实测真值 | 结论 |
 | :--- | :--- | :--- | :--- |
-| **多通道能力** | `<docu>` 标 `mc=false` | 实测正常反相 3 通道 RGB | **`<docu>` 偏保守** |
+| **多通道与像素类型** | `<docu>` 标 `mc=false`、`Inverted_Image=byte` | 实测保留 3 通道 RGB、`ui...`(`uint2`)、`re...`(`real`) | **`<docu>` 双重滞后** |
 | **术语统一性** | `.qm` `反相灰度值` vs `QI_ZH` `反转图像` | 同一功能 | 用词略有差异 |
 | **`26.10.0` RN** | `0` 处专项提及 | — | 无版本变更 |
 
