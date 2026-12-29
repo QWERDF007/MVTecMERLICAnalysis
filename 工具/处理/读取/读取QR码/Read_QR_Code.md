@@ -94,10 +94,10 @@ flowchart TD
 | 过程名 | 核心参数说明 |
 | :--- | :--- |
 | `Read_QR_Code` | `io:Image, Processing_Region`; `oo:Extracted_Contour`; `ic:ToolHandle, ROI, Alignment_Data` + `19` 参数; `oc:Decoded_Data, Print_Quality_Values, Print_Quality_Features` |
-| `_Init` / `_Finalize` / `_Info` | 标准生命周期 |
-| `_MouseClicked` / `_MouseMoved` | `MouseClicked` 输出 `15` 项 `*_Out`（无 `Encoding_Out` / `Print_Quality_Out`）；`MouseMoved` 输出 `Output` |
-| `_Train` / `_Train_UpdateData` / `_Train_RemoveData` | `_Train` 输出同 `MouseClicked` `15` 项 `*_Out` |
-| `_UpdateParams` | `19` 输入（含 `Code_Type` / `Print_Quality`）→ `15` 项 `*_Out`（不含 `Encoding` / `Code_Type_Out` / `Expected_Out`） |
+| `Read_QR_Code_Init` / `Read_QR_Code_Finalize` / `Read_QR_Code_Info` | 标准生命周期（`ic:ToolHandle`，`_Info` 无入参 → `oc:Version, Configuration, Training`） |
+| `Read_QR_Code_MouseClicked` / `Read_QR_Code_MouseMoved` | `MouseClicked` 输出 `15` 项 `*_Out`（无 `Encoding_Out` / `Print_Quality_Out`）；`MouseMoved` 输出 `Output` |
+| `Read_QR_Code_Train` / `Read_QR_Code_Train_UpdateData` / `Read_QR_Code_Train_RemoveData` | `_Train` 输出同 `MouseClicked` `15` 项 `*_Out` |
+| `Read_QR_Code_UpdateParams` | `19` 输入（含 `Code_Type` / `Print_Quality`）→ `15` 项 `*_Out`（不含 `Encoding` / `Code_Type_Out` / `Expected_Out`） |
 
 ### 3.2 主过程关键参数全矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 
@@ -107,15 +107,22 @@ flowchart TD
 | `Expected_Number_Of_Codes` / `Timeout` | `预期代码数量` / `超时` | `1` `[1, 100]` / `0` `[0, 1000]` ms |
 | `Contrast_Tolerance` | `对比度容差` | `low`，`{low, high, any}` |
 | `Mirrored_Code` / `Code_Property` | `镜像码` / `码属性` | `no` `{no, yes, any}` / `dark` `{dark, light, any}` |
-| `Minimum/Maximum_Gap_Width` | `最小/最大间隔宽度` | `no` / `small`，`{no, small, big}` |
-| `Minimum/Maximum_Module_Size` | `最小/最大模块尺寸` | `6` `[1, 100]` / `20` `[2, 100]` |
+| `Minimum_Gap_Width` / `Maximum_Gap_Width` | `最小/最大间隔宽度` | `string`：`no` / `small`，`{no, small, big}` |
+| `Minimum_Module_Size` / `Maximum_Module_Size` | `最小/最大模块尺寸` | `integer`：`6` `[1, 100]` / `20` `[2, 100]` |
 | `Minimum_Number_Of_Position_Patterns` | `最小位置图案数量` | `2`，`{2, 3}` |
-| `Minimum/Maximum_Code_Version` | `最低/最高码版本` | `1` / `40`，`[1, 40]`（Micro QR `1..4`） |
+| `Minimum_Code_Version` / `Maximum_Code_Version` | `最低/最高码版本` | `integer`：`1` / `40`，`[1, 40]`（Micro QR `1..4`） |
 | `Deformation_Tolerance` | `变形容差` | `low`，`{low, curved}` |
 | `Quiet_Zone_Available` | `可用静止区` | `'0'`，`{0, 1}` |
 | `Encoding` | `编码` | `default`（`56` 项字符集，仅主过程读取） |
 | `Robust_Against_Small_Modules` / `Conform_To_Standard` | `适用于小尺寸模块` / `符合标准` | `condition`，`0` / `0` |
 | `Print_Quality` | `打印质量` | `none`，`{none, ISO/IEC 15415, ISO/IEC 29158}` |
+
+<details>
+<summary>展开 <code>Encoding</code> 全部 <code>57</code> 项枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>，含 <code>default</code>）</summary>
+
+`default` | `native` | `Big5` | `Big5-HKSCS` | `CP949` | `EUC-JP` | `EUC-KR` | `GB18030` | `HP-ROMAN8` | `IBM 850` | `IBM 866` | `IBM 874` | `ISO 2022-JP` | `ISO 8859-1` | `ISO 8859-2` | `ISO 8859-3` | `ISO 8859-4` | `ISO 8859-5` | `ISO 8859-6` | `ISO 8859-7` | `ISO 8859-8` | `ISO 8859-9` | `ISO 8859-10` | `ISO 8859-13` | `ISO 8859-14` | `ISO 8859-15` | `Iscii-Bng` | `Iscii-Dev` | `Iscii-Gjr` | `Iscii-Knd` | `Iscii-Mlm` | `Iscii-Ori` | `Iscii-Pnj` | `Iscii-Tlg` | `Iscii-Tml` | `KOI8-R` | `KOI8-U` | `Macintosh` | `Shift-JIS` | `TIS-620` | `TSCII` | `UTF-8` | `UTF-16` | `UTF-16BE` | `UTF-16LE` | `UTF-32` | `UTF-32BE` | `UTF-32LE` | `Windows-1250` | `Windows-1251` | `Windows-1252` | `Windows-1253` | `Windows-1254` | `Windows-1255` | `Windows-1256` | `Windows-1257` | `Windows-1258`
+
+</details>
 
 ### 3.3 全生命周期交互时序图
 

@@ -510,3 +510,62 @@
 - **只读与进程闭环**：全程严格只读访问 `D:\wt\MVTec\MERLIC-26.10`（未改安装文件、官方 `.mvapp` 或 `MERLIC5.ini`，`A8b` 写入类工具补拍零新增 `Me_*` 文件）；收官复检 `REMAINING_GUI=0`（无残留 `merlic_creator.exe` / `QtWebEngineProcess.exe`）。
 - **`Group` 容器证据复用**：`create_image_with_overlays.mvapp`（`ev_dda0bda0ad4ed0b613760c2d00a4be7524f7089361f483fdf8101499275f9dc0`）+ `scratch\p4_5_ovl_g_s1.png` + `help\manual\{zh-cn,en-us}\Content\Creator\Merlic_concepts\groups.html`。
 - **5 套审计脚本终态复跑**：`audit_mvtool_matrix.ps1`、`audit_manual_and_qi.ps1`、`audit_halcon_symbols.ps1`、`audit_doc_compliance.ps1`、`audit_links_and_assets.ps1` 全部通过（明细见 [全量工具审核差异汇总报告.md §14](./全量工具审核差异汇总报告.md)）。
+
+
+---
+
+## R2 补采 REA 取证台账（未入账核心二进制 / Go CLI / `pMV*` & `mpi*` 明细 / 超大 `.mvapp` / `.internal\general\*`） `[观测事实]`
+
+### R2.1 新补采 `6` 个未入账核心二进制（`rea-agents` v6.10.1）
+
+| 目标文件 | 大小 / SHA-256 | REA 操作与 Evidence ID（parent / summary） | 核心实证结论 |
+| :--- | :--- | :--- | :--- |
+| `bin\x64-win64\halconc.dll` | `1,262,968` B<br>`4b380067516ada8aab03ce0b7bae8b023a24010cefd54634991b6d944b0fada9` | 导出 `ev_d0720495e73a82d8d8cddd9430a62738c7c460bc8f89f57322141a2697289002`（summary `ev_e2722e8e9f7a23a39bcb6f2067d55a4681aa37d456e6ed65e5c5530652e995ca`）<br>熵 `ev_05fad39188aad49378fbb032c1fdeb08f699f789b14b075c759855d16c73d078`（summary `ev_224633447eb51d168f7383d7419c2f62e81e59e0ae03e3bdb59404b5649c2041`） | **未加壳**（熵 `6.2974`）；完整 **`3,948`** 项 C API 导出（`0` issue），构成 HALCON C 接口封装层 |
+| `bin\x64-win64\hioAdvantech.dll` | `403,320` B<br>`119bd3ca7b349f590efe1ce48ba3df9052ff6d82bdebac2d74e5a7dc8b49f9df` | 导出 `ev_6bde6bab34243c07c522755d5dfa84778242dcc9637e423f48b0549f06e33ceb`<br>熵 `ev_db45ef36fb107acefeade7e56f8e64244317c9cc4394ac437c6c15608ff1f27b`（summary `ev_8f504eafe4c9f43a799d873e522954aafe3f69da1635b8e5d1870a3764e1df5f`） | **未加壳**（熵 `6.3344`）；导出 **`1`** 项 **`HIOIInit`**（ord `1`，`0x18000a5c0`），与 `hioIOGenTL`/`hioNIDAQmx` 同构 |
+| `bin\x64-win64\hioContec.dll` | `400,248` B<br>`6db0895c468351bcfd31753b028e35458058f5f542e58f45ec71f78734833a20` | 导出 `ev_a427184de5e4b19eae53c2bb9c15888c3357869342b7c05200b68f1e7eedfd4f`<br>熵 `ev_2e4d8c7914b29ea734d1d676cb9b46307cf3292130c6c32096e8b635f0a8be16`（summary `ev_9ad5ff1f5603cb1d1b29ad2268ccfce98de0a9ffc835237220972d2f1e12336e`） | **未加壳**（熵 `6.2802`）；导出 **`1`** 项 **`HIOIInit`**（ord `1`，`0x180009980`） |
+| `bin\x64-win64\hAcqUSB3VisionElevate.exe` | `391,032` B<br>`a7f9a9471eb052228ef298160a18b6518e67b257652f3c2345517c76ba884081` | 熵 `ev_97f74541d4eb3f62c04917d24edf89139cc8a357728f21f7657de2c15fec54aa`（summary `ev_5b69221056a338cd464f21e3803edd4c197a1a8e71413ce6467783dc620d02d5`）<br>导入 `ev_c959c20b7e67ea5ab730c353a705e1c198789d94c4a9f4bae9fb35f624f05fca` | **未加壳**（熵 `6.236`）；PE32+ amd64，4 DLL / `91` 导入（含 **`libwdi.dll` 5 函数：`wdi_install_driver`/`wdi_prepare_driver` 等** 与 `SHELL32::ShellExecuteExA`），专司 USB3Vision WinUSB/libusb 提权装驱动 |
+| `drivers\windows\GevStreamingFilter.exe` | `2,501,272` B<br>`c83ecbede0e3b16323a82f42414c8c40e0deb223bd89db4b52bde31670215f47` | 熵 `ev_fbd64b91487b2efadf463f2b1baee9c91ed08f719cd4eba8ccb512b7139bd1fb`（summary `ev_bcf12c5efcab03686c305f2a070ebf323f3f3cf48601941c8b5da7d792dadeea`）<br>导入 `ev_596e4c45f39fb1e5fc1729107527ce42e98e78b6b1c614928cb848590f9293d9` | **PE32 `i386` 32 位自解压安装器**（熵 **`7.9965`**，自偏移 `40,960` 起 `2,460,312` B 高熵压缩载荷）；7 DLL / `165` 导入（`ADVAPI32`、`SHELL32`、`ole32`、`COMCTL32`、`USER32`、`GDI32`、`KERNEL32`） |
+| `som.d\somctl.exe` | `14,235,200` B<br>`f51be5ba40e25ec78d988c47b3ec4262c7b16ec387a5acbbc2d0adc3a7875f8e` | 熵 `ev_e05d307607e6bc4cba9a16e3622b2d0a7c3d7078abd220f1e4eed9bdcd232c7a`（summary `ev_2c1950e9badd3c816ae5221f75351379dcfe194ea6f43f3b89c4ac754c60d624`）<br>导入 `ev_c1d4f34e82207e798c9f85f28e0a8cd708d57dc53ac27b325867a0b4ed741119`<br>导出 `ev_91d3f562dad5b1f9f78b531d6b212a7523f65b273ecdca5c5044ae58bf6b67c2`（summary `ev_7256ec022593564d985eb91fe3d5946398c73cd00f5043ae188918b6d67d140e`）<br>**`inspect_go_binary`** `ev_37284399bd9fb0920b312c9b43baeb4697cbdfba574d1635946c8cbeb5ee3f01`（summary `ev_d5b56da312524a725f3fd1d40b0e8c326eb1587e5080d976e64c0ca6b1884207`） | **Go `1.27.3` `amd64` 二进制**（熵 `6.3473`，仅 `kernel32.dll` `48` 导入、`0` 导出）；模块路径 **`stash.mvtec.com/som/som/cmd/somctl`**，主版本 **`v1.8.2-0.20261104104911-4424f08fb78e+dirty`**（`23` 依赖 / `12` 编译设置，仅记录构建与边界身份，不涉许可内部） |
+
+### R2.2 Wibu / CodeMeter 存根与运行库身份（仅哈希登记，严禁脱壳或 DRM 分析）
+
+- **`5` 份完全同字节 `.wibu.exe` 启动存根**（各 `427,064` B，SHA-256 `5767dcf1d7442458746bb800e57a9f18f149f9f4a98ffef2fc00dab4eafb3a73`）：`merlic_collect_support_information.wibu.exe`、`merlic_communication_plugin_host.wibu.exe`、`merlic_creator.wibu.exe`、`merlic_rte_setup.wibu.exe`、`merlic_rte.wibu.exe`。
+- **`codemeter\CodeMeterRuntime64.exe`**：`134,052,856` B，SHA-256 `6513a826a853a27a9bd99372949b5b10ac860472fc6af48e9fdd42247a7710ad`（第三方 CodeMeter 安装包）。
+
+### R2.3 补齐既有 `11` `pMV*.dll` + `4` `mpi*.dll` + `hio*` 完整 Evidence ID 明细表（从内存会话直接提取，零重复调用）
+
+| 文件名 | `inspect_byte_entropy` Evidence ID | `inspect_native_exports` Evidence ID |
+| :--- | :--- | :--- |
+| `hioHilscher-cifX.dll` | `ev_d306e517e0258ffa5361f4e76c3b900775380d4b0a0a0fc27014d323bf8d0ac5` | `ev_99cfc0ab42ac6efee441a30dd682e26eee167b1167473c1372bbbb9e28624e49` |
+| `hioInterface.dll` | — | `ev_38a658d8945834188019794e8c0a9462ef47ba369e960b99431be56838f34e74` |
+| `hioIOGenTL.dll` | — | `ev_233888610b1841aeea5eda7cbff2e3f76292d583bde527f8304f4ef4dbc2237a` |
+| `hioNIDAQmx.dll` | — | `ev_c7d3ac7e14fbe894f23eee9f58cd3e42723f6efb67350d5c6975992877fbd45f` |
+| `mpiDigitalIO.dll` | `ev_cbb447e8bcfa1fec8e714ede00d1d6ff444b39dd01e0ca2ca5dc2fbf59f77d02` | `ev_810c5f47f8a1b12c0d56147307d9be97e7bcebd4e49dc31a5d7fd327ba256aea` |
+| `mpiGenTLIO.dll` | `ev_d31f042e24887e286344986c93e2d9e9aea6eb00458d9166ea434b59d284531d` | `ev_40cee62d35bf7313b09b9402fd281a14ff38de8fdde625165245a9b496aede23` |
+| `mpiHilscher.dll` | `ev_86d25be98ba249a94f90cd83743c4f34061925b965bc0c200c8dccd7398ccb26` | `ev_d3d7c69b2592740b3281d8f4825cda1c446583e30fbc674a89c10b9756fa82c0` |
+| `mpiVirtualHilscherDevice.dll` | `ev_8d6d9ce3e0cffadb31514ecd3e5b43aa1f2ee04f13bef7960d23ae656919eaa5` | `ev_ca721afa265c50fca0d6510b6c7ade8e07b4fae16b7541a753452804491d86e2` |
+| `pMVaction-sender.dll` | `ev_3741fed86bd0dcb617fabefe8b2fef408a45d7f3ccbfdcff1c90335b52cc951b` | `ev_b50c32ccad8aa86ac8648f9881ff76d234976169b1c7f7c807fa5d31ae813f1f` |
+| `pMVevent-logger.dll` | `ev_fc0108184106bdc327b8eb1f1817a88afbeb891c0a2e713170ffb9765188cc14` | `ev_740197496a62c843dcbbf94a49da5b40d1ab3542d9e9be0a8b3faefc1d249472` |
+| `pMVMELSEC_Communication.dll` | `ev_99b5e4c07fffef2e6114b123fe66d8d7bc868b0424d3c6a15c1b8911c17fd1b9` | `ev_89709934afa0a9063800aac5c8e7d12ca2c24f56f8f5487e56d7f96563871c98` |
+| `pMVMODICON.dll` | `ev_2f2c8614132ff412b4542644e23de89f26bad2d0e07b4afbd8bf8fc405695579` | `ev_394fe5f2d4deba7ac4b785f40866824476723bc04a6d5853c5c4f7c6e6245e59` |
+| `pMVMQTT.dll` | `ev_8ee41a071c5601b885e5ec02a86d2d91e7f88df32dac10dfd2d6fcf1c3af365f` | `ev_7bf6ea2ea64a66ba644c6add4805382c4e26ab1a6f00051854f080b90327c477` |
+| `pMVOPC_UA.dll` | `ev_50a7b694f557b4696526c9818e3b29b72f52f649dc34551ab96b6e921bca49fa` | `ev_11a09299dd2cde43ad238e7600858a0c851b55aea6feb1af5954c7632d994a1c` |
+| `pMVREST.dll` | `ev_7dd0ae1a5b8062b294cc1c19305e9870b12817c4da0e8a6685b81872c5d60ca0` | `ev_9ffe702b0ab942018313e89573140d756b8c09516210b7136c428dd054f85911` |
+| `pMVsave-images.dll` | `ev_fc97140db1b48727edcf638219a394600911c68fcdaef6aec56b58105587c6c1` | `ev_49aab81c7f18afdf3de5a9d17774fb4eabdffe536b945da1d227055616bf470c` |
+| `pMVsave-results.dll` | `ev_71f1e93816ff68dea7efee195f3b8c2f14162d1f3ff225b0eb4c4a3d20153dc4` | `ev_73fdfa25294dfaab20e8a7d14caaf30e9264ee7218cbef9a16ad6a5693b4792d` |
+| `pMVSiemens_IE_Databus.dll` | `ev_6ae1ce35b70959929083f781e6c6dddd02017077ec456ce8f4c6942034eee34f` | `ev_79ddfc6ac138c89696d4d6a45a9bcf2933456fe33c1f976094c785ab15ac7af1` |
+| `pMVSIMATIC_S7.dll` | `ev_c4ea314ed2822be4c86504418b536ff81f9a5e1915b6de4223a43ad7f3c82236` | `ev_c91754ab437a18f45cba50e174e26335518da39be0fe38ad5801cf5682df820c` |
+
+### R2.4 补录 `4` 项 `tools\.internal\general\*` 明文共享库身份
+
+| 路径 | 大小 | SHA-256 |
+| :--- | :---: | :--- |
+| `tools\.internal\general\hand_eye.hdpl` | `156,681` B | `d477b32696595a87a0ddcb6b273a9f59f947c76996643d0b822c88052b4bcd03` |
+| `tools\.internal\general\parse_filename.hdvp` | `6,507` B | `26bcdfed46d009fd1169629327b26adf5bcf64ebfebcb3780d8f21726514a202` |
+| `tools\.internal\general\scale_image_range.hdvp` | `6,807` B | `e192665bfe6d2f0af07bbc760a3e77d3765b1ad84d663bdaccbf526e31183ebe` |
+| `tools\.internal\general\tuple_shuffle.hdvp` | `1,836` B | `f59810151ee98bb93de4733361db2c8dc803d55297a189dc38473fecb0491412` |
+
+### R2.5 `2` 份 `>100 MB` 示例 `.mvapp` 流式 ZIP 条目核查
+
+- **`examples\mvapps\classify_and_inspect_wood.mvapp`**（`101,221,193` B，SHA-256 `d93e4d7262c1c151061c763bf4fdb88b6e469617d56d49c7d1ad699a785c1bbd`）：`40` 条目；`Detect_Anomalies_1/serialized_item_0`（`96,875,466` B）+ `serialized_item_1`（`38` B）+ `33` 份 `Training_Image_6..38.hobj`（各 `840,935` B）；`7` 节点：`#65 Acquire_Image_From_File`、`#66 Detect_Anomalies(Find Defects)`、`#67 Classify_Image(Classify Wood)`、`#68 Transform_Regions(Seperate Defects)`、`#69 Transform_Regions(Create borders)`、`#70 Apply_Region_Morphology(Transform borders)`、`#71 Evaluate_Regions(Evaluate anomaly regions)`。
+- **`examples\mvapps\detect_anomalies_of_bottles.mvapp`**（`109,460,602` B，SHA-256 `e6349974f1345995623d2216a88375017185103da1938ba390c98445b384dfbc`）：`34` 条目；`Detect_Anomalies_3/serialized_item_0`（`96,875,466` B）+ `serialized_item_1`（`38` B）+ `25` 份 `Training_Image_6..30.hobj`（~`3.0 MB`/份）+ `Determine_Alignment_With_Matching_1/Training_Image_5.hobj`（`3,006,128` B）；`4` 节点：`#82 Acquire_Image_From_File`、`#83 Determine_Alignment_With_Matching`、`#84 Align_Image`、`#85 Detect_Anomalies(Detect anomalies of bottles)`。

@@ -94,14 +94,14 @@ flowchart TD
 | :-: | :--- | :---: | :--- |
 | 1 | `Measure_Segment_To_Segment` | `public` | 主执行：`ic:(ToolHandle, Segment_1, Segment_2)` → `oc:(Intersection_Point, Angle_Bisector, Distance_Segment, Angle, Perpendicular_Distance)` |
 | 2 | `Measure_Segment_To_Segment_Info` | `public` | 元数据宣告 |
-| 3 | `_Angle` | `local` | 标定/像素双态角度与角平分角 |
-| 4 | `_AnglesBasic` | `local` | 基础角度求解 |
-| 5 | `_Bisection` | `local` | 结合 `Segments_Are_Parallel` 生成角平分线 ROI |
-| 6 | `_BisectionLine` | `local` | 构造角平分线坐标 |
-| 7 | `_Distance` | `local` | 汇总 `4` 端点投影最小垂距 |
-| 8 | `_IntersectionPoint` | `local` | 输出 `IsOverlapping`、`IsParallelOut` 与交点坐标 |
-| 9 | `_LoadROI` | `local` | 解包 `Row1/2, Col1/2, IsCalibrated, *Calib` |
-| 10 | `_ProjectedDistance` | `local` | 计算单点至对边直线投影垂距 |
+| 3 | `Measure_Segment_To_Segment_Angle` | `local` | 标定/像素双态角度与角平分角 |
+| 4 | `Measure_Segment_To_Segment_AnglesBasic` | `local` | 基础角度求解 |
+| 5 | `Measure_Segment_To_Segment_Bisection` | `local` | 结合 `Segments_Are_Parallel` 生成角平分线 ROI |
+| 6 | `Measure_Segment_To_Segment_BisectionLine` | `local` | 构造角平分线坐标 |
+| 7 | `Measure_Segment_To_Segment_Distance` | `local` | 汇总 `4` 端点投影最小垂距 |
+| 8 | `Measure_Segment_To_Segment_IntersectionPoint` | `local` | 输出 `IsOverlapping`、`IsParallelOut` 与交点坐标 |
+| 9 | `Measure_Segment_To_Segment_LoadROI` | `local` | 解包 `Row1/2, Col1/2, IsCalibrated, *Calib` |
+| 10 | `Measure_Segment_To_Segment_ProjectedDistance` | `local` | 计算单点至对边直线投影垂距 |
 
 ### 3.2 主过程参数与结果矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 

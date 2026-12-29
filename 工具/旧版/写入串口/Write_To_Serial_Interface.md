@@ -101,6 +101,15 @@ flowchart TD
 | `ic` | `Number_Of_Stop_Bits` | `停止位数` | `[integer]` / `integer` | `'0'`（`0,1,2`，**无 `max`**） | `false` |
 | `oc` | `Serial_Handle_Used` | `使用的串口句柄` | `[integer]` / `serial` | 输出给下游串口节点 | `false` |
 
+<details>
+<summary>展开 <code>Baud_Rate</code>（<code>23</code>）、<code>Flow_Control</code>（<code>9</code>）与 <code>Port_Name</code>（<code>7</code>）全量枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>）</summary>
+
+- **`Baud_Rate`（`23`）**：`0` | `50` | `75` | `110` | `134` | `150` | `200` | `300` | `600` | `1200` | `1800` | `2400` | `4800` | `9600` | `19200` | `38400` | `57600` | `76800` | `115200` | `153600` | `230400` | `307200` | `460800`
+- **`Flow_Control`（`9`）**：`none` | `cts_rts` | `dtr_dsr` | `xon_xoff` | `dtr_dsr xon_xoff` | `cts_rts xon_xoff` | `cts_rts dtr_dsr` | `cts_rts dtr_dsr xon_xoff` | `unchanged`
+- **`Port_Name`（`7`）**：`COM1` | `COM2` | `COM3` | `COM4` | `COM5` | `COM6` | `COM7`
+
+</details>
+
 ### 3.3 全生命周期时序图
 
 ```mermaid

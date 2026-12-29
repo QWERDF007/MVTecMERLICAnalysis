@@ -100,9 +100,16 @@ flowchart TD
 | `ic` | `File_Name` | `文件名称` | `[string]` / `filename.write` | `'Me_Image.png'` | `mv=false` |
 | `ic` | `File_Prefix` | `文件前缀` | `[string]` / `string` | `'none'`（`none` \| `date_and_time`） | `mv=false` |
 | `ic` | `File_Suffix` | `文件后缀` | `[string]` / `string` | `'none'`（`none` \| `date_and_time`） | `mv=false` |
-| `ic` | `File_Format` | `文件格式` | `[string]` / `string` | `'png none'`（`14` 项：`png none/fastest/best/png`, `hobj`, `tiff`, `bmp`, `jpeg`, `jpeg 100/80/60/40/20`, `ima`） | `mv=false` |
+| `ic` | `File_Format` | `文件格式` | `[string]` / `string` | `'png none'`（全部 `14` 项见下折叠块） | `mv=false` |
 | `ic` | `Create_Directories` | `创建目录` | `[integer]` / `condition` | `'0'` | `mv=false` |
 | `oc` | `Current_File_Name` | `当前文件名称` | `[string]` / `filename` | 实际输出路径 | `mv=false` |
+
+<details>
+<summary>完整 <code>File_Format</code> 枚举（<code>14</code> 项，对齐 <code>.mvtool &lt;docu&gt;</code>）</summary>
+
+`png none` | `png fastest` | `png best` | `png` | `hobj` | `tiff` | `bmp` | `jpeg` | `jpeg 100` | `jpeg 80` | `jpeg 60` | `jpeg 40` | `jpeg 20` | `ima`
+
+</details>
 
 > **契约漂移 `[观测事实]`**：主过程默认 `File_Name='Me_Image.png'` / `File_Format='png none'`，而 `_UpdateParams` 输出默认 **`File_Name_Out='Me_image'`** / **`File_Format_Out='png'`**。
 

@@ -86,10 +86,10 @@ flowchart TD
 | 过程名 | 核心参数说明 |
 | :--- | :--- |
 | `Read_PDF417` | `io:Image, Processing_Region`; `oo:Extracted_Contour`; `ic:ToolHandle, ROI, Alignment_Data` + `17` 参数; `oc:Decoded_Data, Print_Quality_Values, Print_Quality_Features` |
-| `_Init` / `_Finalize` / `_Info` | 标准生命周期 |
-| `_MouseClicked` / `_MouseMoved` | `MouseClicked` 输出 `15` 项 `*_Out`（含 `Quiet_Zone_Available_Out`）；`MouseMoved` 输出 `Output` |
-| `_Train` / `_Train_UpdateData` / `_Train_RemoveData` | `_Train` 输出 `14` 项 `*_Out`（无 `Quiet_Zone_Available_Out`） |
-| `_UpdateParams` | `17` 输入 → `14` 项 `*_Out`（不含 `Expected_Out` / `Print_Quality_Out`） |
+| `Read_PDF417_Init` / `Read_PDF417_Finalize` / `Read_PDF417_Info` | 标准生命周期（`ic:ToolHandle`，`_Info` 无入参 → `oc:Version, Configuration, Training`） |
+| `Read_PDF417_MouseClicked` / `Read_PDF417_MouseMoved` | `MouseClicked` 输出 `15` 项 `*_Out`（含 `Quiet_Zone_Available_Out`）；`MouseMoved` 输出 `Output` |
+| `Read_PDF417_Train` / `Read_PDF417_Train_UpdateData` / `Read_PDF417_Train_RemoveData` | `_Train` 输出 `14` 项 `*_Out`（无 `Quiet_Zone_Available_Out`） |
+| `Read_PDF417_UpdateParams` | `17` 输入 → `14` 项 `*_Out`（不含 `Expected_Out` / `Print_Quality_Out`） |
 
 ### 3.2 主过程关键参数全矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 
@@ -97,10 +97,10 @@ flowchart TD
 | :--- | :--- | :--- |
 | `Expected_Number_Of_Codes` / `Timeout` | `预期代码数量` / `超时` | `1` `[1, 100]` / `0` `[0, 1000]` ms |
 | `Minimum_Contrast` | `最小对比度` | `integer`，`30` `[1, 255]` |
-| `Minimum/Maximum_Module_Width` | `最小/最大模块宽度` | `3` `[1, 100]` / `15` `[2, 100]` |
+| `Minimum_Module_Width` / `Maximum_Module_Width` | `最小/最大模块宽度` | `integer`：`3` `[1, 100]` / `15` `[2, 100]` |
 | **`Minimum/Maximum_Module_Aspect_Ratio`** | `最小/最大模块纵横比` | 主过程 **`1` / `4`**，`[0.5, 20.0]`（**3 辅助过程 `*_Out` 互换**） |
-| `Minimum/Maximum_Number_Of_Columns` | `最小/最大列数` | `1` / `20`，`[1, 30]` |
-| `Minimum/Maximum_Number_Of_Rows` | `最小/最大行数` | `5` / `45`，`[3, 90]` |
+| `Minimum_Number_Of_Columns` / `Maximum_Number_Of_Columns` | `最小/最大列数` | `integer`：`1` / `20`，`[1, 30]` |
+| `Minimum_Number_Of_Rows` / `Maximum_Number_Of_Rows` | `最小/最大行数` | `integer`：`5` / `45`，`[3, 90]` |
 | `Mirrored_Code` / `Code_Property` | `镜像码` / `码属性` | `no` `{no, yes, any}` / `dark` `{dark, light, any}` |
 | `Quiet_Zone_Available` | `可用静止区` | `'0'`，`{0, 1}` |
 | `Robust_Against_Small_Modules` / `Conform_To_Standard` | `适用于小尺寸模块` / `符合标准` | `condition`，`0` / `0` |

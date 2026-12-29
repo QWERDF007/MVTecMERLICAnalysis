@@ -133,6 +133,13 @@ flowchart TD
 | `oc` | `All_Contours_Accepted`（**`所有轮廓均已被选取`**） | `condition` / `integer` | `0` 或 `1`（空输入为 `1`） |
 | `oc` | `Number_Of_Accepted_Contours` / `Number_Of_Rejected_Contours` | `integer` | 数量统计 |
 
+<details>
+<summary>展开 <code>Feature_Name</code> 全部 <code>26</code> 项枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>）</summary>
+
+`number` | `index` | `number_of_points` | `length` | `anisometry` | `circularity` | `convexity` | `compactness` | `x_center` | `y_center` | `width` | `height` | `outer_radius` | `x_start` | `y_start` | `x_end` | `y_end` | `orientation` | `maximum_diameter` | `major_length` | `minor_length` | `minimum_gray_value` | `maximum_gray_value` | `average_gray_value` | `median_gray_value` | `gray_value_deviation`
+
+</details>
+
 ### 3.3 全生命周期交互时序图
 
 #### 图 ④：时序图（无 `Image` 轻刷新与灰度双通路执行）

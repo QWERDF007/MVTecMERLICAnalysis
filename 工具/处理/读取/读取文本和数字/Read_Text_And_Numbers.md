@@ -101,14 +101,14 @@ flowchart TD
 | 过程名 | 访问 | 核心输入 `io` / `ic` | 核心输出 `oo` / `oc` |
 | :--- | :---: | :--- | :--- |
 | `Read_Text_And_Numbers` | `public` | `io:Image`; `ic:ToolHandle, ROI, Alignment_Data, Font_Name, Dot_Print, Character_Width, Character_Height, Size_Tolerance, Character_Property, Text_Structure, Text_Separators, Stroke_Width, Failed_Processing, Encoding` | `oo:Extracted_Character_Regions`; `oc:Text, Confidence` |
-| `_Init` / `_Finalize` / `_Info` | `public` | `ToolHandle`（`_Info` 无） | `_Info`: `Version`, `Configuration`, `Training` |
-| `_UpdateParams` | `public` | `ToolHandle, UpdatedParameterName, Font_Name, Dot_Print, Character_Width/Height, Size_Tolerance, Stroke_Width` | `6` 项 `*_Out` |
-| `_MouseClicked` | `public` | `io:Image`; `ic:ToolHandle, MouseX/Y, Button` + `9` 参数 | `8` 项 `*_Out` |
-| `_MouseMoved` | `public` | `io:Image`; `ic:ToolHandle, MouseX/Y, Button, Property, Dot_Print, Alignment_Data` | `oo:TmpTextRegion_Out, TmpROI_Out` |
-| `_GetHandles` / `_SetHandles` / `_ClearHandles` | `local` | `ToolHandle`（Set 另含 `UseCNN, OCRHandle, TextModel`） | Get: `UseCNN, OCRHandle, TextModel` |
-| `_ReadText` | `local` | `io:Image`; `ic` 行几何与字参（`14` 项） | `oo:Characters, Lines`; `oc:Text, Confidences, ErrorCode, ErrorText` |
-| `_EstimateTextParams` | `local` | `io:Image`; `ic:ToolHandle, MouseX/Y, Property, Dot_Print` | `oo:Line`; `oc:Text, Confidence, ErrorCode` + `5` 估算参 |
-| `_GetROI` / `_Select_One_Line` / `_Surrounding_Box_Lengths` | `local` | ROI/行几何筛选与外接框换算 | 几何参数与 `LineSelected` |
+| `Read_Text_And_Numbers_Init` / `Read_Text_And_Numbers_Finalize` / `Read_Text_And_Numbers_Info` | `public` | `ToolHandle`（`_Info` 无） | `_Info`: `Version`, `Configuration`, `Training` |
+| `Read_Text_And_Numbers_UpdateParams` | `public` | `ToolHandle, UpdatedParameterName, Font_Name, Dot_Print, Character_Width/Height, Size_Tolerance, Stroke_Width` | `6` 项 `*_Out` |
+| `Read_Text_And_Numbers_MouseClicked` | `public` | `io:Image`; `ic:ToolHandle, MouseX/Y, Button` + `9` 参数 | `8` 项 `*_Out` |
+| `Read_Text_And_Numbers_MouseMoved` | `public` | `io:Image`; `ic:ToolHandle, MouseX/Y, Button, Property, Dot_Print, Alignment_Data` | `oo:TmpTextRegion_Out, TmpROI_Out` |
+| `Read_Text_And_Numbers_GetHandles` / `Read_Text_And_Numbers_SetHandles` / `Read_Text_And_Numbers_ClearHandles` | `local` | `ToolHandle`（Set 另含 `UseCNN, OCRHandle, TextModel`） | Get: `UseCNN, OCRHandle, TextModel` |
+| `Read_Text_And_Numbers_ReadText` | `local` | `io:Image`; `ic` 行几何与字参（`14` 项） | `oo:Characters, Lines`; `oc:Text, Confidences, ErrorCode, ErrorText` |
+| `Read_Text_And_Numbers_EstimateTextParams` | `local` | `io:Image`; `ic:ToolHandle, MouseX/Y, Property, Dot_Print` | `oo:Line`; `oc:Text, Confidence, ErrorCode` + `5` 估算参 |
+| `Read_Text_And_Numbers_GetROI` / `Read_Text_And_Numbers_Select_One_Line` / `Read_Text_And_Numbers_Surrounding_Box_Lengths` | `local` | ROI/行几何筛选与外接框换算 | 几何参数与 `LineSelected` |
 
 ### 3.2 主过程输入参数与输出结果全矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 
@@ -125,6 +125,13 @@ flowchart TD
 | `Encoding` | `编码` | `string` | `default`（`56` 项枚举，同 `Read_QR_Code`） |
 | `Extracted_Character_Regions` | `提取字符区域` | `region[mv]` | 单字符分割区域 |
 | `Text` / `Confidence` | `文本` / `置信度` | `any[mv]` | `integer\|real\|string`（容错占位 `-1`/`*`） |
+
+<details>
+<summary>展开 <code>Encoding</code> 全部 <code>57</code> 项枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>，含 <code>default</code>）</summary>
+
+`default` | `native` | `Big5` | `Big5-HKSCS` | `CP949` | `EUC-JP` | `EUC-KR` | `GB18030` | `HP-ROMAN8` | `IBM 850` | `IBM 866` | `IBM 874` | `ISO 2022-JP` | `ISO 8859-1` | `ISO 8859-2` | `ISO 8859-3` | `ISO 8859-4` | `ISO 8859-5` | `ISO 8859-6` | `ISO 8859-7` | `ISO 8859-8` | `ISO 8859-9` | `ISO 8859-10` | `ISO 8859-13` | `ISO 8859-14` | `ISO 8859-15` | `Iscii-Bng` | `Iscii-Dev` | `Iscii-Gjr` | `Iscii-Knd` | `Iscii-Mlm` | `Iscii-Ori` | `Iscii-Pnj` | `Iscii-Tlg` | `Iscii-Tml` | `KOI8-R` | `KOI8-U` | `Macintosh` | `Shift-JIS` | `TIS-620` | `TSCII` | `UTF-8` | `UTF-16` | `UTF-16BE` | `UTF-16LE` | `UTF-32` | `UTF-32BE` | `UTF-32LE` | `Windows-1250` | `Windows-1251` | `Windows-1252` | `Windows-1253` | `Windows-1254` | `Windows-1255` | `Windows-1256` | `Windows-1257` | `Windows-1258`
+
+</details>
 
 ### 3.3 全生命周期交互时序图
 

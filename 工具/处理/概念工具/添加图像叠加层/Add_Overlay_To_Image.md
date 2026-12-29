@@ -123,6 +123,13 @@ flowchart TD
 | `ic` | `Text_Box_Color` | `文本框颜色` | `[string]` / `string` | `'#ffffff (white)'`（12 色枚举） | `false` |
 | `ic` | `Show_Text_Box` | `显示文本框` | `[integer]` / `condition` | `'1'` | `false` |
 
+<details>
+<summary>完整色值枚举（<code>Region_Color</code> / <code>Contour_Color</code> / <code>Text_Color</code> / <code>Text_Box_Color</code> 共享 <code>12</code> 项）</summary>
+
+`#000000 (black)` | `#00000080 (black 50%)` | `#ffffff (white)` | `#ffffff80 (white 50%)` | `#ff0000 (red)` | `#ff000080 (red 50%)` | `#00ff00 (green)` | `#00ff0080 (green 50%)` | `#ffff00 (yellow)` | `#ffff0080 (yellow 50%)` | `#0000ff (blue)` | `#0000ff80 (blue 50%)`
+
+</details>
+
 > **契约 Bug `[观测事实]`**：在 `Add_Overlay_To_Image_MouseClicked` 中，`Text_Position_X_Out` 声明 `min=0 max=1600`，而 **`Text_Position_Y_Out` 误写为 `min=0 max=100`**（明显笔误，疑似少打一个 `6` 或 `0`）。
 
 ### 3.3 全生命周期时序图

@@ -92,12 +92,12 @@ flowchart TD
 | 过程名 | `io` | `oo` | `ic` | `oc` |
 | :--- | :--- | :--- | :--- | :--- |
 | `Read_Data_Matrix_ECC_200` | `Image`, `Processing_Region` | `Extracted_Contour` | `ToolHandle`, `ROI`, `Alignment_Data` + `21` 项参数 | `Decoded_Data`, `Print_Quality_Values`, `Print_Quality_Features` |
-| `_Init` / `_Finalize` / `_Info` | — | — | `ToolHandle`（`_Info` 无） | `_Info`: `Version`, `Configuration`, `Training` |
-| `_MouseClicked` | `Image` | — | `ToolHandle`, `MouseCoordinateX/Y`, `MouseButton`, `Expected_Number_Of_Codes` | `19` 项 `*_Out`（含 `Quiet_Zone_Available_Out`） |
-| `_MouseMoved` | `Image` | `Output` | `ToolHandle`, `MouseCoordinateX/Y`, `MouseButton` | — |
-| `_Train` | — | — | `ToolHandle` | `18` 项 `*_Out`（不含 `Quiet_Zone_Available_Out`、`Print_Quality_Out`） |
-| `_Train_UpdateData` / `_RemoveData` | `Training_Image`（仅 Update） | — | `ToolHandle`, `DataIndex`（Update 另含 `Training_ROI`） | — |
-| `_UpdateParams` | — | — | `ToolHandle`, `UpdatedParameterName` + `19` 参数 | `18` 项 `*_Out`（不含 `Expected_Number_Of_Codes_Out`、`Print_Quality_Out`） |
+| `Read_Data_Matrix_ECC_200_Init` / `Read_Data_Matrix_ECC_200_Finalize` / `Read_Data_Matrix_ECC_200_Info` | — | — | `ToolHandle`（`_Info` 无） | `_Info`: `Version`, `Configuration`, `Training` |
+| `Read_Data_Matrix_ECC_200_MouseClicked` | `Image` | — | `ToolHandle`, `MouseCoordinateX/Y`, `MouseButton`, `Expected_Number_Of_Codes` | `19` 项 `*_Out`（含 `Quiet_Zone_Available_Out`） |
+| `Read_Data_Matrix_ECC_200_MouseMoved` | `Image` | `Output` | `ToolHandle`, `MouseCoordinateX/Y`, `MouseButton` | — |
+| `Read_Data_Matrix_ECC_200_Train` | — | — | `ToolHandle` | `18` 项 `*_Out`（不含 `Quiet_Zone_Available_Out`、`Print_Quality_Out`） |
+| `Read_Data_Matrix_ECC_200_Train_UpdateData` / `Read_Data_Matrix_ECC_200_Train_RemoveData` | `Training_Image`（仅 Update） | — | `ToolHandle`, `DataIndex`（Update 另含 `Training_ROI`） | — |
+| `Read_Data_Matrix_ECC_200_UpdateParams` | — | — | `ToolHandle`, `UpdatedParameterName` + `19` 参数 | `18` 项 `*_Out`（不含 `Expected_Number_Of_Codes_Out`、`Print_Quality_Out`） |
 
 ### 3.2 主过程关键参数全矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 
@@ -109,12 +109,12 @@ flowchart TD
 | `Finder_Pattern_Tolerance` | `定位图案容差` | `string` | `low`，`{low, high, any}` |
 | `Alternating_Pattern_Tolerance` | `交替图案容差` | `string` | `low`，`{low, medium, high}` |
 | `Module_Size_Tolerance` | `模块尺寸容差` | `string` | `fixed`，`{fixed, variable, any}` |
-| `Minimum/Maximum_Module_Size` | `最小/最大模块尺寸` | `integer` | `6` `[1, 100]` / `20` `[2, 100]` |
+| `Minimum_Module_Size` / `Maximum_Module_Size` | `最小/最大模块尺寸` | `integer` | `6` `[1, 100]` / `20` `[2, 100]` |
 | `Minimum/Maximum_Gap_Width` | `最小/最大间隔宽度` | `string` | `no` / `small`，`{no, small, big}` |
 | `Mirrored_Code` / `Code_Property` | `镜像码` / `码属性` | `string` | `no` `{no, yes, any}` / `dark` `{dark, light, any}` |
 | `Maximum_Slant` | `最大倾斜度` | `real` | `0.17`，`[0.0, 0.5235]` rad |
-| `Min/Max_Number_Of_Columns` | `最小/最大列数` | `integer` | `10` / `144`，`[10, 144]` |
-| **`Min/Max_Number_Of_Rows`** | `最小/最大行数` | `integer` | **`8`** / `144`，**`[8, 144]`**（手册值表误写 `10`） |
+| `Minimum_Number_Of_Columns` / `Maximum_Number_Of_Columns` | `最小/最大列数` | `integer` | `10` / `144`，`[10, 144]` |
+| **`Minimum_Number_Of_Rows` / `Maximum_Number_Of_Rows`** | `最小/最大行数` | `integer` | **`8`** / `144`，**`[8, 144]`**（手册值表误写 `10`） |
 | `Robust_Against_Small_Modules` / `Conform_To_Standard` | `适用于小尺寸模块` / `符合标准` | `condition` | `0` / `0` |
 | `Quiet_Zone_Available` | `可用静止区` | `string` | `'0'`，`{0, 1}` |
 | `Print_Quality` | `打印质量` | `string` | `none`，`{none, ISO/IEC 15415, ISO/IEC 29158}` |

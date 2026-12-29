@@ -97,13 +97,13 @@ flowchart TD
 | 过程名 | 核心 `io` / `oo` / `ic` / `oc` |
 | :--- | :--- |
 | `Read_Text_And_Numbers_With_Deep_Learning` | `io:Image`; `oo:Displayed_Image, Preprocessed_Image, Word_Contours`; `ic:ToolHandle, ROI, Alignment_Data` + `19` 项双阶段参数; `oc:Text, Character_Confidences, Used_Processing_Unit_Detection/Reading, Precision_Data_Type_Detection/Reading` |
-| `_CreateDeepOCRClassifier` | 装配双模型、`Mode`、参数字典与双设备，返回 `DeepOCRClassifier` 与优化/精度/支持设备态 |
-| `_HandleOptimizedModel` | 检查目标 `Processing_Unit` 是否处于 AI² 优化锁定态 |
-| `_CalculateOverlay` | 从 `DeepOCR_Result` 生成 `Overlay` 与 `Score` |
-| `_CropImage` / `_CropROIs` | 图像与多 ROI 裁剪（支持 `AlignToAxis`） |
-| `_CreateOCRParamToToolParamNameMapping` | 生成 Deep OCR 参数名到工具端口名映射字典 |
-| `_Update_Parameter_States` | 动态灰显不可用参数 |
-| `_Init` / `_Info` / `_UpdateParams` / `_MouseMoved` | 生命周期、元信息、`15` 项 `*_Out` 参数刷新与悬停查询（无 `_MouseClicked`、无 `_Finalize`） |
+| `Read_Text_And_Numbers_With_Deep_Learning_CreateDeepOCRClassifier` | 装配双模型、`Mode`、参数字典与双设备，返回 `DeepOCRClassifier` 与优化/精度/支持设备态 |
+| `Read_Text_And_Numbers_With_Deep_Learning_HandleOptimizedModel` | 检查目标 `Processing_Unit` 是否处于 AI² 优化锁定态 |
+| `Read_Text_And_Numbers_With_Deep_Learning_CalculateOverlay` | 从 `DeepOCR_Result` 生成 `Overlay` 与 `Score` |
+| `Read_Text_And_Numbers_With_Deep_Learning_CropImage` / `Read_Text_And_Numbers_With_Deep_Learning_CropROIs` | 图像与多 ROI 裁剪（支持 `AlignToAxis`） |
+| `Read_Text_And_Numbers_With_Deep_Learning_CreateOCRParamToToolParamNameMapping` | 生成 Deep OCR 参数名到工具端口名映射字典 |
+| `Read_Text_And_Numbers_With_Deep_Learning_Update_Parameter_States` | 动态灰显不可用参数 |
+| `Read_Text_And_Numbers_With_Deep_Learning_Init` / `Read_Text_And_Numbers_With_Deep_Learning_Info` / `Read_Text_And_Numbers_With_Deep_Learning_UpdateParams` / `Read_Text_And_Numbers_With_Deep_Learning_MouseMoved` | 生命周期、元信息、`15` 项 `*_Out` 参数刷新与悬停查询（无 `_MouseClicked`、无 `_Finalize`） |
 
 ### 3.2 主过程关键参数全矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 
@@ -112,7 +112,7 @@ flowchart TD
 | 全局 | `Mode` | `模式` | `string` / `detect and read` `{detect and read, read}` | **错标 `sem_type="model_precision"`** |
 | 全局 | `Score_Type_Visualization` | `匹配度类型可视化` | `string` / `character detection` `{none, character detection, word connection}` | — |
 | 检测 | `Model_File_Detection` | `模型文件 - 检测` | `filename.model` / `pretrained_deep_ocr_detection.hdl` | 半角 `-` |
-| 检测 | `Width/Height_of_Detection_Image` | `检测图像宽度/高度` | `model_dimension` / `512` `[32, 2048]` | 须 32 倍数 |
+| 检测 | `Width_of_Detection_Image` / `Height_of_Detection_Image` | `检测图像宽度/高度` | `model_dimension` / `512` `[32, 2048]` | 须 32 倍数 |
 | 检测 | `Minimum_Character_Detection_Score` | `最小字符检测匹配度` | `real` / `0.5` `[0.0, 1.0]` | — |
 | 检测 | `Minimum_Word_Connection_Score` | `最小字连接匹配度` | `real` / `0.3` `[0.0, 1.0]` | — |
 | 检测 | `Minimum_Word_Score` | `最小字匹配度` | `real` / `0.7` `[0.0, 1.0]` | — |
@@ -121,11 +121,11 @@ flowchart TD
 | 检测 | `Detection_Orientation` | `检测方向` | `integer` / `0` `[-180, 180]` | 度 |
 | 检测 | `Detection_Tiling` | `检测平铺` | `condition` / `0` | 大图切片 |
 | 检测 | `Processing_Unit_Detection` / `Precision_Detection` | `处理单元 - 检测` / `精度 - 检测` | `auto` / `float32` | 半角 `-` |
-| 识别 | `Model_File_Reading` | **`模型文件 – 读取`** | `filename.model` / `pretrained_deep_ocr_recognition.hdl` | **全角/en-dash `–`** |
+| 识别 | `Model_File_Reading` | **`模型文件 – 读取`** | `filename.model` / `pretrained_deep_ocr_recognition.hdl` | **全角/en-dash `–`**（另含 `pretrained_deep_ocr_recognition_compact.hdl`） |
 | 识别 | `Image_Width_Reading` | **`图像宽度 – 读取`** | `model_dimension` / `120` `[32, 10000]` | 高固定 32 px |
 | 识别 | `Recognition_Alignment` | `文本识别对齐` | `condition` / `0` | — |
 | 识别 | `Processing_Unit_Reading` / `Precision_Reading` | **`处理单元 – 读取`** / **`精度 – 读取`** | `auto` / `float32` | `float16/32` 留空 |
-| 输出 | `Used_Processing_Unit_Detection` / `Reading` | `已使用处理单元 - 检测` / **`已使用的处理单元 – 读取`** | `string` | **多一`的`字且标点不一** |
+| 输出 | `Used_Processing_Unit_Detection` / `Used_Processing_Unit_Reading` | `已使用处理单元 - 检测` / **`已使用的处理单元 – 读取`** | `string` | **多一`的`字且标点不一** |
 | 输出 | `Precision_Data_Type_Detection` / `Reading` | `精度数据类型 - 检测` / **`精度数据类型 – 读取`** | `string` | **示例 XML Reading 为 `semType="invalid"`** |
 
 ### 3.3 全生命周期交互时序图

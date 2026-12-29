@@ -132,6 +132,13 @@ flowchart TD
 | `oc` | `All_Regions_Accepted`（`所有区域已被选取`） | `condition` / `integer` | `0` 或 `1` |
 | `oc` | `Number_Of_Accepted_Regions` / `Number_Of_Rejected_Regions` | `integer` | 数量统计 |
 
+<details>
+<summary>展开 <code>Feature_Name</code> 全部 <code>31</code> 项枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>）</summary>
+
+`number` | `index` | `area` | `anisometry` | `circularity` | `convexity` | `compactness` | `rectangularity` | `x_center` | `y_center` | `width` | `height` | `inner_width` | `inner_height` | `inner_radius` | `outer_radius` | `x_start` | `y_start` | `x_end` | `y_end` | `orientation` | `area_of_holes` | `number_of_holes` | `maximum_diameter` | `major_length` | `minor_length` | `minimum_gray_value` | `maximum_gray_value` | `average_gray_value` | `median_gray_value` | `gray_value_deviation`
+
+</details>
+
 ### 3.3 全生命周期交互时序图
 
 #### 图 ④：时序图（EasyTouch 悬停学参与常规执行）

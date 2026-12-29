@@ -136,6 +136,13 @@ flowchart TD
 | `oc` | `Maximum_Local_Error` / `Maximum_Global_Error` | `extent` / `real` | `[0, 32767]` | 局部/对角线最大误差（px） |
 | `oo` | `Marks` / `X_Axis` / `Y_Axis` | `xld` | `Marks` 仅模式 `1` 非空 | 标记与坐标轴轮廓 |
 
+<details>
+<summary>展开 <code>Unit</code> 全部 <code>10</code> 项枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>）</summary>
+
+`nm` | `µm` | `mm` | `cm` | `m` | `point` | `pica` | `inch` | `foot` | `yard`
+
+</details>
+
 ### 3.3 全生命周期交互时序图
 
 #### 图 ④：时序图（`_Init` / `_Load` / `_Train` / `_Save` / 运行 / 装调）

@@ -122,8 +122,8 @@ flowchart TD
 | `ic` | `ToolHandle` | `ToolHandle` | `[integer]` / `tool_handle` | — | — |
 | `ic` | `Mode` | `模式` | `[string]` / `string` | `'uncalibrated'`（`calibrated` \| `uncalibrated`） | — |
 | `ic` | `Tilt_1` | `倾斜度 1` | `[integer\|real]` / `real` | **`'0.0'`**，`[0, 360]` | — |
-| `ic` | `Tilt_2..4` | `倾斜度 2..4` | `[integer\|real]` / `real` | **`'0'`**，`[0, 360]` | — |
-| `ic` | `Slant_1..4` | `偏斜度 1..4` | `[integer\|real]` / `real` | `'45.0'`，`[0, 180]` | — |
+| `ic` | `Tilt_2` / `Tilt_3` / `Tilt_4` | `倾斜度 2..4` | `[integer\|real]` / `real` | **`'0'`**，`[0, 360]` | — |
+| `ic` | `Slant_1` / `Slant_2` / `Slant_3` / `Slant_4` | `偏斜度 1..4` | `[integer\|real]` / `real` | `'45.0'`，`[0, 180]` | — |
 | `ic` | `Filter` | `滤镜` | `[string]` / `string` | `'mean_curvature'`（`mean_curvature` \| `gauss_curvature`） | — |
 | `ic` | `Mask_Radius` | `掩码半径` | `[integer]` / `integer` | `'2'`，`[1, 18]` | — |
 | `ic` | `Select_Output` | `选择输出` | `[string]` / `string` | `'all'`（5 项：`all` \| `albedo` \| `filtered image` \| `albedo and filtered image` \| `filtered image and height field`） | — |

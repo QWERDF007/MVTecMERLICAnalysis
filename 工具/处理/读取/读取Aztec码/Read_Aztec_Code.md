@@ -88,10 +88,10 @@ flowchart TD
 | 过程名 | 核心参数说明 |
 | :--- | :--- |
 | `Read_Aztec_Code` | `io:Image, Processing_Region`; `oo:Extracted_Contour[mv]`; `ic:ToolHandle, ROI[mv], Alignment_Data` + `15` 参数; `oc:Decoded_Data, Print_Quality_Values, Print_Quality_Features` |
-| `_Init` / `_Finalize` / `_Info` | 标准生命周期 |
-| `_MouseClicked` / `_MouseMoved` | `MouseClicked` 输出 `13` 项 `*_Out`；`MouseMoved` 输出 `Output` |
-| `_Train` / `_Train_UpdateData` / `_Train_RemoveData` | `_Train` 输出同 `MouseClicked` `13` 项 `*_Out` |
-| `_UpdateParams` | `15` 输入 → `12` 项 `*_Out`（不含 `Expected_Out` / `Print_Quality_Out`） |
+| `Read_Aztec_Code_Init` / `Read_Aztec_Code_Finalize` / `Read_Aztec_Code_Info` | 标准生命周期（`ic:ToolHandle`，`_Info` 无入参 → `oc:Version, Configuration, Training`） |
+| `Read_Aztec_Code_MouseClicked` / `Read_Aztec_Code_MouseMoved` | `MouseClicked` 输出 `13` 项 `*_Out`；`MouseMoved` 输出 `Output` |
+| `Read_Aztec_Code_Train` / `Read_Aztec_Code_Train_UpdateData` / `Read_Aztec_Code_Train_RemoveData` | `_Train` 输出同 `MouseClicked` `13` 项 `*_Out` |
+| `Read_Aztec_Code_UpdateParams` | `15` 输入 → `12` 项 `*_Out`（不含 `Expected_Out` / `Print_Quality_Out`） |
 
 ### 3.2 主过程关键参数全矩阵（对齐 `<docu>` 与 `tools_zh_CN.qm`）
 
@@ -102,8 +102,8 @@ flowchart TD
 | `Minimum_Contrast` | `最小对比度` | `grayval` (`integer`)，`30` `[1, 255]` |
 | `Finder_Pattern_Tolerance` | `定位图案容差` | `low`，`{low, high, any}` |
 | `Mirrored_Code` / `Code_Property` | `镜像码` / `码属性` | `no` `{no, yes, any}` / `dark` `{dark, light, any}` |
-| `Minimum/Maximum_Gap_Width` | `最小/最大间隔宽度` | `no` / `small`，`{no, small, big}` |
-| `Minimum/Maximum_Module_Size` | `最小/最大模块尺寸` | `6` `[1, 100]` / `20` `[2, 100]` |
+| `Minimum_Gap_Width` / `Maximum_Gap_Width` | `最小/最大间隔宽度` | `string`：`no` / `small`，`{no, small, big}` |
+| `Minimum_Module_Size` / `Maximum_Module_Size` | `最小/最大模块尺寸` | `integer`：`6` `[1, 100]` / `20` `[2, 100]` |
 | **`Minimum/Maximum_Code_Size`** | `码最小/最大尺寸` | `11` (**`[1, 151]`**) / `151` (`[11, 151]`) |
 | `Robust_Against_Small_Modules` / `Conform_To_Standard` | `适用于小尺寸模块` / `符合标准` | `condition`，`0` / `0` |
 | `Print_Quality` | `打印质量` | `none`，`{none, ISO/IEC 15415, ISO/IEC 29158}` |

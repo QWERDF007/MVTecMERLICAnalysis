@@ -101,6 +101,7 @@ flowchart TD
 | 方向 | 英文参数名（`.qm` 中文名） | `sem_type` / 类型 / `mv` | 默认值 / 范围或枚举 |
 | :---: | :--- | :--- | :--- |
 | `io` | `Image`（图像） | `image(byte)` / `mv=false` | 单通道字节图 |
+| `ic` | `ToolHandle`（工具句柄） | `[integer]` / `tool_handle` | 宿主注入 |
 | `ic` | `ROI` / `Alignment_Data` / `Calibration_Data` | `roi` / `hom_mat2d` / `calib_data` | `mv=true` / `mv=true` / 可选 |
 | `ic` | `Edge_Contrast`（边缘对比度） / `Edge_Width`（边缘宽度） | `grayval` / `extent` | `10`（`1..255`）/ `2.0`（`0..10`） |
 | `ic` | `Edge_Transition`（边缘变换） | `string` | `'light_to_dark'`（**无 `'any'`**） |

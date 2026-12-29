@@ -94,14 +94,14 @@ flowchart TD
 | 过程名 | `io` | `oo` | `ic` | `oc` |
 | :--- | :--- | :--- | :--- | :--- |
 | `Read_Bar_Code` | `Image`, `Processing_Region` | `Extracted_Contour` | `ToolHandle`, `ROI`, `Alignment_Data`, `Code_Type`, `Expected_Number_Of_Codes`, `Timeout`, `Minimum_Bar_Code_Height`, `Minimum_Bar_Code_Width`, `Check_Character`, `Composite_Code`, `Minimum_Element_Width`, `Maximum_Element_Width`, `Element_Width_Tolerant`, `Minimum_Relative_Edge_Amplitude`, `Minimum_Absolute_Edge_Amplitude`, `Minimum_Identical_Scanlines`, `Orientation`, `Orientation_Tolerance`, `Quiet_Zone`, `Start_Stop_Tolerant`, `UPC_E_Encodation` | `Decoded_Data` |
-| `Read_Bar_Code_Init` / `_Finalize` / `_Info` | — | — | `ToolHandle`（`_Info` 无） | `_Info`: `Version`, `Configuration`, `Training` |
+| `Read_Bar_Code_Init` / `Read_Bar_Code_Finalize` / `Read_Bar_Code_Info` | — | — | `ToolHandle`（`_Info` 无） | `_Info`: `Version`, `Configuration`, `Training` |
 | `Read_Bar_Code_Load` / `_Save` | — | — | `ToolHandle`（`_Load` 另含 `SerializedItems`） | `_Save`: `SerializedItems` |
 | `Read_Bar_Code_MouseClicked` | `Image` | — | `ToolHandle`, `Code_Type`, `MouseCoordinateX/Y`, `MouseButton`, `Minimum_Identical_Scanlines`, `Alignment_Data` | `Code_Type_Out` + `9` 项 `*_Out` |
 | `Read_Bar_Code_MouseMoved` | `Image` | `Output`, `OutputAdditional` | `ToolHandle`, `MouseCoordinateX/Y`, `MouseButton`, `Alignment_Data` | — |
 | `Read_Bar_Code_Process_Scanline` | `PlainScanlines`, `Rectangle`, `Scanlines` | `Scanlines_Out` | `ToolHandle`, `Number` | `Number_Out` |
 | `Read_Bar_Code_ProcessParams` | — | — | `ToolHandle`, `BarCodeHandle`, `CodeType`, `ParamNames`, `ParamValuesIn` | `ParamValuesOut` + `14` 项 `*_Out` |
 | `Read_Bar_Code_Train` | — | — | `ToolHandle` | `Code_Type_Out` + `7` 项 `*_Out` |
-| `Read_Bar_Code_Train_UpdateData` / `_RemoveData` | `Training_Image`（仅 Update） | — | `ToolHandle`, `DataIndex`（Update 另含 `Training_ROI`） | — |
+| `Read_Bar_Code_Train_UpdateData` / `Read_Bar_Code_Train_RemoveData` | `Training_Image`（仅 Update） | — | `ToolHandle`, `DataIndex`（Update 另含 `Training_ROI`） | — |
 | `Read_Bar_Code_UpdateParams` | `Image` | — | `ToolHandle`, `UpdatedParameterName`, `Expected_Number_Of_Codes`, `Code_Type` + `15` 项参数 | `15` 项 `*_Out` |
 
 ### 3.2 主过程关键参数全矩阵（精确对齐 `<docu>` 与 `tools_zh_CN.qm`）
@@ -128,6 +128,13 @@ flowchart TD
 | `UPC_E_Encodation` | `UPC-E 编码` | `string` | `UCC-12`，`{UCC-12, ISO/IEC_15420}` | — |
 | `Decoded_Data` | `已解码的数据` | `string` | `multivalue=optional` | 解码字符串元组 |
 | `Extracted_Contour` | `已提取的轮廓` | `xld` | `multivalue=optional` | 轮廓 |
+
+<details>
+<summary>展开 <code>Code_Type</code> 全部 <code>29</code> 项枚举值（对齐 <code>.mvtool &lt;docu&gt;</code>）</summary>
+
+`automatic` | `2/5 Industrial` | `2/5 Interleaved` | `Codabar` | `Code 39` | `Code 93` | `Code 128` | `EAN-13` | `EAN-13 Add-On 2` | `EAN-13 Add-On 5` | `EAN-8` | `EAN-8 Add-On 2` | `EAN-8 Add-On 5` | `UPC-A` | `UPC-A Add-On 2` | `UPC-A Add-On 5` | `UPC-E` | `UPC-E Add-On 2` | `UPC-E Add-On 5` | `MSI` | `PharmaCode` | `GS1 DataBar Omnidir` | `GS1 DataBar Truncated` | `GS1 DataBar Stacked` | `GS1 DataBar Stacked Omnidir` | `GS1 DataBar Limited` | `GS1 DataBar Expanded` | `GS1 DataBar Expanded Stacked` | `GS1-128`
+
+</details>
 
 ### 3.3 全生命周期交互时序图
 
