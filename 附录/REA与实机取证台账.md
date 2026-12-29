@@ -569,3 +569,40 @@
 
 - **`examples\mvapps\classify_and_inspect_wood.mvapp`**（`101,221,193` B，SHA-256 `d93e4d7262c1c151061c763bf4fdb88b6e469617d56d49c7d1ad699a785c1bbd`）：`40` 条目；`Detect_Anomalies_1/serialized_item_0`（`96,875,466` B）+ `serialized_item_1`（`38` B）+ `33` 份 `Training_Image_6..38.hobj`（各 `840,935` B）；`7` 节点：`#65 Acquire_Image_From_File`、`#66 Detect_Anomalies(Find Defects)`、`#67 Classify_Image(Classify Wood)`、`#68 Transform_Regions(Seperate Defects)`、`#69 Transform_Regions(Create borders)`、`#70 Apply_Region_Morphology(Transform borders)`、`#71 Evaluate_Regions(Evaluate anomaly regions)`。
 - **`examples\mvapps\detect_anomalies_of_bottles.mvapp`**（`109,460,602` B，SHA-256 `e6349974f1345995623d2216a88375017185103da1938ba390c98445b384dfbc`）：`34` 条目；`Detect_Anomalies_3/serialized_item_0`（`96,875,466` B）+ `serialized_item_1`（`38` B）+ `25` 份 `Training_Image_6..30.hobj`（~`3.0 MB`/份）+ `Determine_Alignment_With_Matching_1/Training_Image_5.hobj`（`3,006,128` B）；`4` 节点：`#82 Acquire_Image_From_File`、`#83 Determine_Alignment_With_Matching`、`#84 Align_Image`、`#85 Detect_Anomalies(Detect anomalies of bottles)`。
+
+### R2.6 阶段 `R2` 全量插件/I/O/ZMQ/GenICam 导入矩阵与 `pMVREST`/`hAcqUSB3VisionElevate` 静态补采
+
+> 零重复调用既有证据；本批新增 `23` 份 `inspect_pe_imports`（全部 `delay_imports=0`）、`1` 份 `GenApi` 导出摘要、`2` 份 `inspect_pe_resources`、`1` 份 `inspect_rust_binary`（完整记录见 [Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md](../通用/Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md)）。
+
+| 目标文件 | SHA-256 | `inspect_pe_imports` Evidence ID（DLL / 函数） | 关键实证备注 |
+| :--- | :--- | :--- | :--- |
+| `pMVaction-sender.dll` | `afb69a317cff5ee438070b32c7d07181abe0dbf10c5dff06157c7d2ac7cace20` | `ev_46133cabb8c32fea03858fbbf5a4fe78417d9e6063832234144833670b82890e` (`15 / 282`) | `communicator.dll(133)`, `WS2_32(13)`, `MSWSOCK(2)`, 动态 CRT |
+| `pMVevent-logger.dll` | `f076c0cb102e1e8909cc6973889015a40005af77be4065beb1f9a3215af88316` | `ev_e0f97e624461982181e0b3b0c248a6d4bec11fd1e4e9f62bd840f2a04619c9fe` (`11 / 265`) | `communicator.dll(105)`, 动态 CRT |
+| `pMVsave-images.dll` | `f472103d41772f957f27e0eb1a5c2e1936bcbb79e9da6fe067f69dfb47b5abf6` | `ev_b402b90714f6a50ec608bc78fd0dee63b6fa72119937b0c472c2a2324db3c3f3` (`11 / 363`) | `communicator.dll(136)`, 动态 CRT |
+| `pMVsave-results.dll` | `fceee81cd50455eded2ec2c7cbff4edfa405ce262fcc432292979d90d2c8cec1` | `ev_7444c1df7a282420f7cc4f02153ca30bce3ad1aad4dcba1ba70ab1830f308b68` (`11 / 248`) | 无 `communicator.dll` / 无网络 |
+| `pMVMELSEC_Communication.dll` | `68bebc9e612832bc9f354f44db27c05773d2dade50f65a1b9f408ac414f7d99f` | `ev_92568cb7ab5db8dd47205f08aad96c298a9fd5c64cd3d26f10304f9352bcbc1b` (`15 / 312`) | `WS2_32(24)` 自研 Socket MC 协议 |
+| `pMVMODICON.dll` | `018467f472395d20778e9f653307a11f196ba023f43b70e6df38824b85f237ae` | `ev_fbaac4898ec45568d197ea3bf71cd8c9b70ae10ebf4a19c8da1eb5702baac4d4` (`15 / 269`) | `modbus.dll(6)`, `WS2_32(5)` |
+| `pMVMQTT.dll` | `6bf116b7df6b85653fa6efd4dd8c4a6ad3bd344e41cdfac1091c93e8b38b928b` | `ev_56ea931f6880aa7911d2dabba0a9d9393dfc5872c3cf92e998c4d884e6023f95` (`12 / 209`) | `mosquitto.dll(20)` |
+| `pMVOPC_UA.dll` | `d2b3ffcd5feb1b594cd1641ef6670bdb14f7021e6f1d5c1acf243c061cbd424e` | `ev_60a41b304205df1752d3b126b078159899a8b228bc5bb202ceda4fb3fdd6c006` (`27 / 1248`) | `uastack.dll(644)`, `libcrypto-3-x64.dll(194)` |
+| `pMVREST.dll` | `5ba86bcf40c5aae80c32e92feb989f4367649d97b51a16a02aa7b87d1482f601` | `ev_576327f50bb6a7daf3b154dfc10cabae3f6e0df90550a82c84422d2d08860e98` (`14 / 123`) | `ws2_32(18)`, `ntdll(5)`, `bcrypt(1)` |
+| `pMVSiemens_IE_Databus.dll` | `0d1b6b442ff73ec02dfda87611e3f0ac5e34907a8f337780d94643b688c41c72` | `ev_37f1fa47bf5591bf2334d02440dc46c10bc6cb8baa35217738c648333453aaf0` (`15 / 296`) | `mosquitto.dll(20)`, `WS2_32(5)` |
+| `pMVSIMATIC_S7.dll` | `4bca4f677f19b5932f2676d17335f701b1808bc2ee9b32188da6833f9ba7df00` | `ev_892556556c40a83e45e3eecd6abc8aa9be36508a37745d317a2e186f46f10e54` (`14 / 292`) | `snap7.dll(9)`, `WS2_32(5)` |
+| `mpiDigitalIO.dll` | `ea4c74f225f451fb834d68d85a06e1f3d59e8a916e70b116c4a185b38b378cb6` | `ev_1a00c001619e4365c3156d94eed4e4e4e27633f0d19d36ac9cbdd53652e0cd18` (`9 / 195`) | `halconcpp.dll(33)` |
+| `mpiGenTLIO.dll` | `cfa96d40310c18c2c8a9d7283def2ca3a6a9176514d60d377f7ef35814644ff3` | `ev_5c699927c13862f32183f49d729163f0af4dea1502af0161b1bd92565c83a4b` (`9 / 201`) | `halconcpp.dll(31)` |
+| `mpiHilscher.dll` | `d9c362764d6864efd84dd9a5a77347e798a1a0c3e9703d5c956c7cab8ed31780` | `ev_152472d3340f479d2f18735d2fd166d18836b01e61446639005b86382bcafa26` (`7 / 150`) | `halconcpp.dll(37)` |
+| `mpiVirtualHilscherDevice.dll` | `b90e317fc080eb20d8ead5e31964975b0fabbef3dc7702aa087c16a9668bdeb1` | `ev_c1b48f1581ff037431d3fccad3d582ae09ae4c259ef8a316970d357257169ccf` (`7 / 121`) | 无 `halconcpp.dll`（纯仿真） |
+| `hioAdvantech.dll` | `119bd3ca7b349f590efe1ce48ba3df9052ff6d82bdebac2d74e5a7dc8b49f9df` | `ev_6ef60ed1a7a6b099a24642db5cf6828ba4ba449c35e1d2e3153238c3ed2e228d` (`1 / 80`) | 仅 `KERNEL32(80)` |
+| `hioContec.dll` | `6db0895c468351bcfd31753b028e35458058f5f542e58f45ec71f78734833a20` | `ev_a0f96058828b61261b6248da904ab881878d48939697275f53f71801f6ab8ed1` (`1 / 76`) | 仅 `KERNEL32(76)` |
+| `hioHilscher-cifX.dll` | `953afaec0de6375393fd05bec76f098f41943a79db784c2d2807777cc6ad45d9` | `ev_86ae749db1750b3d6a3c6e4f1a84c5056716a89366c94c87cecb5b95ab4ead31` (`2 / 110`) | `cifX32DLL.dll(30)`, `KERNEL32(80)` |
+| `hioInterface.dll` | `c91daf098a1dda043a437569e0890a8288d09dba07ed8b4a72945e7beeaac31d` | `ev_576438edd4f60a089d69d830de6a703619a84e1fac6c803b11ed31fb99713465` (`1 / 76`) | 仅 `KERNEL32(76)` |
+| `hioIOGenTL.dll` | `fea9ccc386eb48edd26054a2e616600c38725f799d91c5b006d83515fdb7249f` | `ev_bee775957d29d56d5142f66d36c6c005b8c04bf1ba582a19d6dbdbee1cdb0558` (`3 / 122`) | `halcon.dll(17)`, `halconcpp.dll(25)`, `KERNEL32(80)` |
+| `hioNIDAQmx.dll` | `447ee3c36da0d9769a78a75736f3e1d511f70e2a6af848f75e45cfa424bbfec6` | `ev_bcece5d1fc8c950256aaf5a3e0c33ab243001f2976838a4786f9ac8327fc893a` (`2 / 115`) | `nicaiu.dll(35)`, `KERNEL32(80)` |
+| `libzmq-mt-4_3_5.dll` | `931ec8524fe94c0410136984599a1c026a521842e01fad4009ebdeb2e76186d9` | `ev_9439c876937a5f5cb90486ee48843bd1b2380884bbbbe1a4699c2064e555379b` (`14 / 168`) | `WS2_32(29)`, `IPHLPAPI(2)`, `ADVAPI32(2)` |
+| `GenApi_MD_VC142_v3_5.dll` | `9c564cce07a4fb7139030f007e773338c994224b0b7b847dd4c620a64394eb31` | `ev_14232e84473a329ca9da56d1557f643e3e48f9c6e9b79240019589305b50d4d8` (`17 / 376`) | `GCBase(98)`, `NodeMapData(62)`, `MathParser(12)`, `Log(6)`, `XmlParser(4)` |
+
+- **额外静态结构补采（`4` 项）**：
+  - `GenApi_MD_VC142_v3_5.dll` `inspect_native_exports`：`ev_fce69063721adc9b6ff547df0797e9d4043417875e69e8f7ff20c57e359e4e36`（summary `ev_4933aa6efbaacf03ce87dd917acce7f16d5718b08320afdb850e3b1e2c314205`，**`573`** 导出、`0` issue）。
+  - `hAcqUSB3VisionElevate.exe` `inspect_pe_resources`：`ev_433045b582449c117cc0679a1a5aa0a7f0ac476420ba733e9ec03e83a6b45ab1`（唯一 `RT_MANIFEST` `381` B，offset `360,032`，SHA-256 `4bb79dcea0a901f7d9eac5aa05728ae92acb42e0cb22e5dd14134f4421a3d8df`，实证 `level='asInvoker'`）。
+  - `pMVREST.dll` `inspect_pe_resources`：`ev_08986a34a7bfac306c197fd1da82fa64a35ef5f9771c74656176ff232f5eb05f`（唯一 `RT_VERSION` `596` B，offset `6,098,016`，证实 `425,984` B 高熵段不在 `.rsrc`）。
+  - `pMVREST.dll` `inspect_rust_binary`：`ev_2ef4b5ce08dd289ef08f54c263b27edf00315143659ecb328e13c2c870e964b8`（summary `ev_e08dcc9100e01948ed53b59739ffe2a8e9f3104c35ce95960beda111c4725854`，无 `.dep-v0`，推断 `/rustc/25ef9e3d85d934b27d9dada2f9dd52b1dc63bb04/` offset `1,990,048`）。
+- **限制与未知项**：本机无 Ghidra/IDA/Kuna 反编译引擎；`pMVREST.dll` `425,984` B 高熵段内容与 `8` 个标准插件对 `communicator` 符号的实际绑定路径未动态观测；全程未启动插件宿主或监听端口。
