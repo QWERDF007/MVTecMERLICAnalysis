@@ -606,3 +606,12 @@
   - `pMVREST.dll` `inspect_pe_resources`：`ev_08986a34a7bfac306c197fd1da82fa64a35ef5f9771c74656176ff232f5eb05f`（唯一 `RT_VERSION` `596` B，offset `6,098,016`，证实 `425,984` B 高熵段不在 `.rsrc`）。
   - `pMVREST.dll` `inspect_rust_binary`：`ev_2ef4b5ce08dd289ef08f54c263b27edf00315143659ecb328e13c2c870e964b8`（summary `ev_e08dcc9100e01948ed53b59739ffe2a8e9f3104c35ce95960beda111c4725854`，无 `.dep-v0`，推断 `/rustc/25ef9e3d85d934b27d9dada2f9dd52b1dc63bb04/` offset `1,990,048`）。
 - **限制与未知项**：本机无 Ghidra/IDA/Kuna 反编译引擎；`pMVREST.dll` `425,984` B 高熵段内容与 `8` 个标准插件对 `communicator` 符号的实际绑定路径未动态观测；全程未启动插件宿主或监听端口。
+
+### R3.1 阶段 `R3` 补充静态取证（TLS 插件导入表与 `merlic_frontend.exe` 资源表）
+
+| 目标文件 | SHA-256 | REA 操作与 Evidence ID | 核心实证结论 |
+| :--- | :--- | :--- | :--- |
+| `bin\x64-win64\plugins\tls\qopensslbackendMVTec.dll` | `18426c0545c5bc09558d6d2c6aac5b23a36c78b8ad6c48a353b17f18421c0aca` | `inspect_pe_imports` `ev_20cf6d02ff158787e4fbfd1f1bc8945bb57d670f1f45777381e660f3654eed1d` (`10 / 448`, `0` delay, `imphash=871b15c693f1e1dc346f9d634938b9a7`) | 导入 `CRYPT32.dll(8)`、`Qt6NetworkMVTec.dll(194)`、`Qt6CoreMVTec.dll(199)` 与 CRT；**未静态导入 `libssl`/`libcrypto`**（运行期动态解析 `[机制级推断]`） |
+| `bin\x64-win64\merlic_frontend.exe` | `d5daff7f845d7ebde5b089a68a89e389151335c0e46fdd5c16177d5b67f421ba` | `inspect_pe_resources` `ev_59ee01d3d578254b945934eeb0c71ea854ba017ab89113ef6b10ae86d215e2dd`（`complete`，`43` 项资源 / `3` `icon_groups`） | `38` `RT_ICON` (`id:3`) + `3` `RT_GROUP_ICON` (`id:14`) + `1` `RT_VERSION` (`684` B, offset `55,228,672`) + `1` `RT_MANIFEST` (`1,222` B, offset `55,229,360`)；**无自定义 QML 资源项** |
+
+- **本阶段新增截图归档（`scratch/ → 通用/images/`）**：`p7_1_dee_designer.png`（`91,029` B）、`p7_2_led_designer.png`（`97,516` B）、`p7_1_dee_tab2.png`（`82,968` B）、`p4_5_ovl_g_s1.png`（`333,667` B）。

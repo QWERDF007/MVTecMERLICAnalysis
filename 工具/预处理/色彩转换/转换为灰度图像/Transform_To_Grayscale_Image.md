@@ -76,11 +76,20 @@ flowchart TD
 
 ### 3.2 输入参数与输出结果全矩阵
 
-| 参数名 | Creator 中文名（`.qm`） | 方向 | `<docu>` `type_list` / `sem_type` | 注解说明 |
-| :--- | :--- | :---: | :--- | :--- |
-| `Color_Image` | 彩色图像 | `io` | `byte` / `image` | `mc=false`（实际需要 RGB 彩图） |
-| `Alignment_Data` | 对齐数据 | `ic` | `integer\|real` / `hom_mat2d` | `mv=true` |
-| `Grayscale_Image` | 灰度图像 | `oo` | `byte` / `image` | `mc=false` |
+| 参数名 | Creator 中文名（`.qm`） | 方向 | `<docu>` `type_list` / `sem_type` / 默认 | `multichannel` / `multivalue` |
+| :--- | :--- | :---: | :--- | :---: |
+| `Color_Image` | 彩色图像 | `io` | `byte` / `image` / 无默认 | **`mc=false`（注解瑕疵）** / `mv=false` |
+| `ToolHandle` | `ToolHandle` | `ic` | `integer` / `tool_handle` / `default=integer` | `—` / `—` |
+| `Alignment_Data` | 对齐数据 | `ic` | `integer\|real` / `hom_mat2d` / `default=real` | `mixed=optional` / `mv=true` |
+| `Grayscale_Image` | 灰度图像 | `oo` | `byte` / `image` / 无默认 | `mc=false` / `mv=false` |
+
+#### `Transform_To_Grayscale_Image_Info` 契约与文件签名 `[观测事实]`
+
+| 字段 / 输出项 | 实测定义 |
+| :--- | :--- |
+| `Version` / `Configuration` / `Training` | 均为 `default_type="string"`, `type_list=[string]`, `mixed_type="false"`, `multivalue="optional"` |
+| `<abstract lang="en_US">` / `<chapters>` | `<abstract>` 为空节点；`<chapters>` = `Preprocessing` → `Color Transformation` |
+| `<signature version="1.0" app="MERLIC">` | 64 字节（`128` 十六进制字符），前 `16` 位 `C0B8B6529668C7B6` |
 
 ### 3.3 全生命周期交互时序图
 
@@ -101,9 +110,16 @@ sequenceDiagram
     end
 ```
 
-## 4. 特殊机制与无状态特性
+## 4. 特殊机制与色彩预处理选型对照
 
-- 无可调权重系数或转换模式枚举；如对特定颜色对比度（例如红字白底或蓝墨水）敏感，应优先改用 [`Get_Color_Channels`](../获取色彩通道/Get_Color_Channels.md) 选定单一最强对比通道。
+- 本工具无可调权重系数或转换模式枚举；`Alignment_Data` 存在时可与上游对齐链直接透传保持坐标系语义。
+
+| 选型工具 | 核心作用 | 适用场景 |
+| :--- | :--- | :--- |
+| **`Transform_To_Grayscale_Image`** | 固定亮度加权 RGB → 单通道灰度 | 常规测量、对齐、OCR 前的通用灰度化 |
+| [`Get_Color_Channels`](../获取色彩通道/Get_Color_Channels.md) | 拆分取单一 `R`/`G`/`B` 通道 | 红字白底、蓝墨水等单色高对比特征突出 |
+| [`Transform_Color_Space`](../转换色彩空间/Transform_Color_Space.md) | 转 `HSI` / `HSV` / `Lab` 等并取单通道 | 抗光照波动的色相/饱和度分割 |
+| [`Convert_Pixel_Type`](../../图像滤镜/转换像素类型/Convert_Pixel_Type.md) | 位深/数值类型转换（`byte`/`real`/`uint2`） | 高度图或 HDR 图像动态范围缩放 |
 
 ## 5. 临时内存态实测案例
 
@@ -122,8 +138,13 @@ sequenceDiagram
 | 核对项 | 官方手册 / `.qm` | 实测真值 | 结论 |
 | :--- | :--- | :--- | :--- |
 | **示例命中** | `0` 份示例 | `0 / 37` | 一致 |
+| **`Color_Image` `multichannel`** | 应为 3 通道彩图 | `<docu>` 误标 **`multichannel="false"`** | **实锤 XML 注解瑕疵** |
 | **`26.10.0` RN** | `0` 处专项提及 | — | 无版本变更 |
 
 ## 7. 排错指南与工程最佳实践
 
-- `Acquire_Image_From_File` 默认读取单通道图或彩图视源图而定；若下游仅支持灰度图且偶发彩图报错，可在本工具与 `Get_Color_Channels` 之间按目标颜色对比度二选一。
+| 排查场景 | 说明 | 建议动作 |
+| :--- | :--- | :--- |
+| **偶发单通道图输入** | 输入已是灰度图时的行为未实测（`[未知项]`） | 建议在上游固定图像采集色彩格式（如 `RGB8` vs `Mono8`） |
+| **彩图直接送测量/OCR** | 部分工具默认仅取红通道（`R`），可能丢失绿/蓝目标对比度 | 明确接入本工具或 [`Get_Color_Channels`](../获取色彩通道/Get_Color_Channels.md) |
+| **需要按色彩分离** | 固定亮度权重会混叠不同色相 | 改用 [`Transform_Color_Space`](../转换色彩空间/Transform_Color_Space.md) 取 `H`/`S` 通道 |

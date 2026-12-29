@@ -29,7 +29,18 @@
 - **`help/communication_plugin_development/`**：Doxygen 生成的 `MVPlugin::*` C++ API 文档与 `search` (`162`)。
 
 ### 2.2 `www\`（`5` 文件）——**不是** REST 插件内置 Web App
-检查 `www\index.html` 原文证实：`<title>MERLIC Instance Directory</title>`，为 **`merlic_directory_agent.exe`** 服务的 Web Components 实例发现目录页（含 `<mvtec-instances-list>`、`<mvtec-instance-item>`、`<mvtec-client>` 自定义模板、`components.js`、`component-styles.css`、`styles.css`、`favicon.svg`）。真正的 REST 插件内置 Web App（`States`/`Results`/`Errors`）内嵌于 `pMVREST.dll` 并默认监听 `http://127.0.0.1:8040`（`built_in_web_app.html`）。
+检查 `www\index.html` 原文证实：`<title>MERLIC Instance Directory</title>`，为 **`merlic_directory_agent.exe`** 服务的 Web Components 实例发现目录页（含 `<mvtec-instances-list>`、`<mvtec-instance-item>`、`<mvtec-client>` 自定义模板、`components.js`、`component-styles.css`、`styles.css`、`favicon.svg`）。真正的 REST 插件服务基于 **Rust（`axum 0.7.9` + `hyper 1.5.1` + `tokio 1.43.1`）** 实现于 `pMVREST.dll`（默认监听 `http://127.0.0.1:8040`；`ev_08986a34...` 证实 `.rsrc` 仅含 `RT_VERSION`，偏移 `4,739,072` 的 `425,984` B 高熵段具体载荷为 `[未知项]`，详见 [Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md](./Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md)）。
+
+#### 图 ①：WebEngine 帮助渲染、Directory Agent 与 SBOM 诊断全景
+
+```mermaid
+flowchart LR
+    CRE["merlic_creator.exe\n(QWebEngineView + QNetworkAccessManager)"] --> WEP["QtWebEngineProcess.exe\n(常驻 1 子进程 / ~74 MB)"]
+    CRE --> HLP["help.zip (304.1 MB / 13,922 条目)\nquick_info + manual + dev docs"]
+    DA["merlic_directory_agent.exe"] --> WWW["www/ (5 文件)\nMERLIC Instance Directory"]
+    TLS["qopensslbackendMVTec.dll\n(导入 CRYPT32 + Qt6Network + Qt6Core)"] -. "运行期解析 OpenSSL 推断" .-> OSSL["libssl / libcrypto 3.5.8"]
+    SBOM["sboms/x64-win64/*.spdx.json\n(67 份 SPDX-2.3 / 871 包记录)"] -. "资产溯源" .-> CRE
+```
 
 ### 2.3 `bin\x64-win64\plugins\` 全量 **`14`** 个 Qt 插件
 
@@ -40,7 +51,7 @@
 | `multimedia\` (1) | `windowsmediapluginMVTec.dll` (`321.9 KB`) | Windows 媒体后端 |
 | `platforms\` (3) | `qminimalMVTec`/`qoffscreenMVTec`/`qwindowsMVTec.dll` | QPA 平台后端 |
 | `styles\` (1) | `qmodernwindowsstyleMVTec.dll` (`251.8 KB`) | Windows 现代主题 |
-| **`tls\` (1)** | **`qopensslbackendMVTec.dll`** (`326,008` B, sha `18426c0545c5bc09...`) | REA 熵 **`6.4868`**（`ev_cd6b1b59...` / parent `ev_46ebaedd...`），导出 `qt_plugin_instance` + `qt_plugin_query_metadata_v2`（`ev_a383ac51...`） |
+| **`tls\` (1)** | **`qopensslbackendMVTec.dll`** (`326,008` B, sha `18426c0545c5bc09...`) | REA 熵 **`6.4868`**（`ev_cd6b1b59...`）、导出 `qt_plugin_instance` + `qt_plugin_query_metadata_v2`（`ev_a383ac51...`）、**导入 `10` DLL / `448` 函数**（`ev_20cf6d02...`：`CRYPT32(8)`、`Qt6NetworkMVTec(194)`、`Qt6CoreMVTec(199)`，**未静态导入 `libssl`/`libcrypto`**，推断运行期动态解析 `[机制级推断]`） |
 | **`usermanagement\` (1)** | **`merlic_sqlite.dll`** (`2,558,328` B) | 详见 `G3.3` |
 
 ---

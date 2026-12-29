@@ -78,13 +78,23 @@ flowchart TD
 
 ### 3.2 输入参数与输出结果全矩阵
 
-| 参数名 | Creator 中文名（`.qm`） | 方向 | `type_list` / `sem_type` | 多值 |
+| 参数名 | Creator 中文名（`.qm`） | 方向 | `<docu>` `type_list` / `sem_type` / 默认 | `mixed_type` / `multivalue` |
 | :--- | :--- | :---: | :--- | :---: |
-| `Image` | 图像 | `io` | `byte` / `image` | `mv=false` |
-| `Circle` | 圆形 | `ic` | `integer\|real\|string` / `roi` | `mv=true` |
-| `X` / `Y` | `X` / `Y` | `oc` | `real` / `coordinates.{x,y}` | `mv=true` |
-| `Radius` | 半径 | `oc` | `real` / `extent` | `mv=true` |
-| `Area` | 面积 | `oc` | `real` / `area` | `mv=true` |
+| `Image` | 图像 | `io` | `byte` / `image` / `mc=false` | `—` / `mv=false` |
+| `ToolHandle` | `ToolHandle` | `ic` | `integer` / `tool_handle` / `default=integer` | `—` / `—` |
+| `Circle` | 圆形 | `ic` | `integer\|real\|string` / `roi` / `default=real` | `optional` / `mv=true` |
+| `X` | `X` | `oc` | `real` / `coordinates.x` / `default=real` | `false` / `mv=true` |
+| `Y` | `Y` | `oc` | `real` / `coordinates.y` / `default=real` | `false` / `mv=true` |
+| `Radius` | 半径 | `oc` | `real` / `extent` / `default=real` | `false` / `mv=true` |
+| `Area` | 面积 | `oc` | `real` / `area` / `default=real` | `false` / `mv=true` |
+
+#### `Get_Circle_Properties_Info` 契约与文件签名 `[观测事实]`
+
+| 字段 / 输出项 | 实测定义 |
+| :--- | :--- |
+| `Version` / `Configuration` / `Training` | 均为 `default_type="string"`, `type_list=[string]`, `mixed_type="false"`, `multivalue="optional"` |
+| `<chapters lang="en_US">` | `Postprocessing`（与官方顶层分类一致） |
+| `<signature version="1.0" app="MERLIC">` | 64 字节（`128` 十六进制字符），前 `16` 位 `5A5A1C8A57EE1D1E` |
 
 ### 3.3 全生命周期交互时序图
 
@@ -105,9 +115,11 @@ sequenceDiagram
     end
 ```
 
-## 4. 典型配合链路
+## 4. 典型配合链路与互逆/同族对比
 
-- 常接在 [`Measure_Circle`](../../处理/测量/测量圆/Measure_Circle.md) 或 [`Fit_Circle`](../../处理/综合测量/拟合圆/Fit_Circle.md) 之后，把 `Circle` ROI 拆解成便于阈值判定或通信上报的 `X`/`Y`/`Radius`/`Area`。
+- **上游输入**：常接在 [`Measure_Circle`](../../处理/测量/测量圆/Measure_Circle.md) 或 [`Fit_Circle`](../../处理/综合测量/拟合圆/Fit_Circle.md) 之后，把 `Circle` ROI 拆解成便于阈值判定、表达式算术或通信上报的 `X`/`Y`/`Radius`/`Area`。
+- **与 `Create_Circle` 互逆**：[`Create_Circle`](../../预处理/ROI/创建圆/Create_Circle.md) 将 `(X, Y, Radius)` 组装为圆 ROI，本工具逆向拆解并附带 `Area = π · Radius²`。
+- **同族对比**：点用 [`Get_Point_Properties`](../获取点属性/Get_Point_Properties.md)、线段用 [`Get_Segment_Properties`](../获取段属性/Get_Segment_Properties.md)、平行矩形用 [`Get_Paraxial_Rectangle_Properties`](../获取与坐标轴平行的矩形属性/Get_Paraxial_Rectangle_Properties.md)、旋转矩形用 [`Get_Rectangle_Properties`](../获取矩形属性/Get_Rectangle_Properties.md)。
 
 ## 5. 临时内存态实测案例
 
@@ -130,4 +142,9 @@ sequenceDiagram
 
 ## 7. 排错指南与工程最佳实践
 
-- 若需获取直径，在下游 `Evaluate_Expression` 中使用 `2 * Radius` 即可；如需标定物理面积，请确认上游标定域行为或在表达式中乘以 `(mm/px)^2`。
+| 排查场景 | 说明 | 建议动作 |
+| :--- | :--- | :--- |
+| **需要圆直径而非半径** | 契约仅直接输出 `Radius` | 在下游 `Evaluate_Expression` 计算 `2 * Radius` |
+| **空 `Circle` 输入** | `Tool_State=[0; 确定]`，4 项输出均为空元组 | 下游引用前检查 `|Radius| > 0` |
+| **标定物理面积核对** | 已标定圆 ROI 下是否强制回退像素域属 `[未知项]` | 在产线标定工程中以实测 `Radius` 与 `PixelSize` 校验 `Area * (mm/px)^2` |
+| **多圆结果排序** | 输出数组序随上游遍历序 | 将 `X`/`Y` 传入 [`Sort_Coordinates`](../坐标排序/Sort_Coordinates.md) 统一编号 |

@@ -18,6 +18,22 @@
 
 ### 1.1 共享样式与基础组件
 
+#### 图 ①：`qres` v3 资源容器、单例主题与业务小组件依赖关系
+
+```mermaid
+flowchart LR
+    STYLE["MERLICStyleSheet.mvwidget\n(pragma Singleton / 27 主题属性)"]
+    SHARED["SharedComponents.rcc\n(Validator / Switch / ScrollBar)"]
+    W23["23 个业务 .mvwidget\n(manifest + runtime/*.qml + designer/Dragable*.qml)"]
+    TRN["MERLICTraining (复合控件)\n复用 7 个子控件 + VideoFrameProvider"]
+    VM["merlicClientViewModel.*\n+ merlicRuntimeGuiObject"]
+
+    STYLE --> W23
+    SHARED --> W23
+    W23 --> TRN
+    W23 --> VM
+```
+
 1. **`MERLICResources\MERLICStyleSheet.mvwidget`**（`2,697` B，`3` 条目，`category=RuntimeOnly`）：
    - `runtime/MERLICStyleSheet.qml`（原始 `16,830` B，zlib 压缩为 `2,154` B），声明为 **`pragma Singleton import QtQuick QtObject`**，暴露 **`27`** 个全局主题属性（`fontFamily`, `highlightColor`, `highlightFontColor`, `button`, `changePassword`, `checkbox`, `comboBox`, `functionplot`, `image`, `imageoutput`, `languageCombobox`, `loginControl`, `radioButton`, `radioButtonGroup`, `rectangle`, `runtimeControl`, `semaphore`, `slider`, `sliderControl`, `spinbox`, `statusdisplay`, `table`, `tabview`, `textControl`, `textInput`, `touchbutton`, `training`）。
    - 所有 23 个业务控件均通过相对路径 `import "../../../MERLICResources/MERLICStyleSheet/runtime"` 引用该单例。
@@ -66,7 +82,17 @@
 
 ---
 
-## 3. 诚实边界
+## 3. 实机 Designer 子视图小组件渲染实景
+
+#### 图 1：`demonstrate_evaluate_expression.mvapp` 的 `Fuses Counts` 选项卡（`MERLICImageOutput` / `MERLICTable` / `MERLICText`）
+
+![Fuses Counts 子视图小组件布局实景](./images/p7_1_dee_tab2.png)
+
+实景可见蓝色 `imageDisplay1`（`MERLICImageOutput`）、`Red/Blue/Yellow × Number/Parity` 二维表格（`MERLICTable`）以及绑定 `评估表达式` 工具输出的参数标签（`MERLICText`）。
+
+---
+
+## 4. 诚实边界
 
 - `[未知项]` `MERLICInput`、`MERLICRadioButtonGroup`、`MERLICLanguageComboBox`、`MERLICLogin`、`MERLICChangePassword` 在 37 份官方示例中命中 `0` 次，未做实机 Frontend 运行态渲染抓拍（本篇结论基于 `qres` 解包 QML 源码与官方手册）。
 - `[未知项]` `../../../../res/designer` 与 `../../../../res/runtime` 属于编译进主程序/Frontend 的内嵌 QRC 模块，未从 `.mvwidget` 中独立解出。

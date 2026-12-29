@@ -23,6 +23,16 @@
 
 ## 2. 运行期边界与日志泄露风险提示 `[观测事实]`
 
+#### 图 ①：`.mvapp` 密码保护与 Frontend `.mudb` 用户管理职责隔离图
+
+```mermaid
+flowchart LR
+    DEV["开发者 (MERLIC Creator)"] -->|"编辑 -> 保护 MVApp"| PROT["受保护 .mvapp\n(防止打开流程图与直接访归档)"]
+    OP["现场操作员 (MERLIC Frontend)"] -->|"登录校验"| MUDB[".mudb 用户库 (SQLite / G3.3)\n控制视图可见性与写权限"]
+    PROT -. "推荐: 经 Evaluate_Expression 中转\n降低日志暴露内部工具名风险" .-> FEW["Frontend 可编辑小组件"]
+    FEW --> MUDB
+```
+
 1. **与用户管理（`.mudb`）的职责区分**：
    - **MVApp 密码保护（`G2.5`）** 保护的是 **Creator 工程知识产权**（流程图、工具配置与存档文件），作用对象是开发者/编辑者；
    - **Frontend 用户管理（`G3.3`）** 控制的是 **Frontend 操作员视图访问权与写权限**，持久化于同目录 `.mudb` SQLite 库，作用对象是现场操作员。二者相互独立，可同时或分别启用。

@@ -37,6 +37,25 @@
 
 ### 1.2 实机 UIA / 截图动态核验（Windows UIA + `PrintWindow`） `[观测事实]`
 
+#### 图 ①：`.mvapp` 启动加载与原子保存流程
+
+```mermaid
+sequenceDiagram
+    participant U as 开发者
+    participant SD as StartupDialog (QQuickWidget)
+    participant MC as merlic_creator.exe
+    participant FS as QSaveFile / ZIP (.mvapp)
+
+    U->>SD: 双击最近工程或示例卡片
+    SD->>MC: 关闭启动页并显示加载遮罩
+    MC->>FS: 读取 merlic_program.xml + .hobj + serialized_item_*
+    MC->>MC: QDomDocument 解析 + 重建工具与 Me_tr 译文
+    opt 开发者保存工程
+        MC->>FS: 组装新 ZIP 写入临时文件 (含 preview_img.png)
+        FS-->>MC: QSaveFile::commit 原子替换目标 .mvapp
+    end
+```
+
 对实机启动的 `View::StartupDialog`（`欢迎使用 MERLIC 26.10`，`1008×729`）采集 UIA 与点击交互截图确认：
 - **底层渲染为 `QQuickWidget`（QML）**：内部控件均为 QML 类型（`Pane_QMLTYPE_*`、`SplitView_QMLTYPE_*`、`IconButton_QMLTYPE_*`、`ToolButton_QMLTYPE_*`、`MerlicScrollBar_QMLTYPE_*`、`CheckBox_QMLTYPE_*`），而非纯 QWidgets 布局；**26.10 额外内置可关闭的用户反馈调查横幅**（`您的用户反馈对我们很重要！` / `立即参与调查` / `稍后询问我`）。
 - **左侧“获取帮助”区实测为 4 张卡片**：`MVTec Academy`、`新增功能`、`文档`、`教程视频`；底部复选框为 `启动时不显示此信息`。
@@ -59,6 +78,18 @@
     └── <ToolName>_<ToolID>/               # 含训练图像或二进制持久化状态的工具专属目录
         ├── Training_Image_<N>.hobj        # 训练图像 HALCON 对象（如 Determine_Alignment/Recognize_Color）
         └── serialized_item_<N>            # 由 _Save 写出的 HSerializedItem 二进制数据
+```
+
+#### 图 ②：`.mvapp` 归档内容组织与跨工具训练图冗余结构
+
+```mermaid
+flowchart LR
+    ZIP["app.mvapp (ZIP 容器)"] --> XML["merlic_program.xml\n(QDomDocument / Me_tr / Connections)"]
+    ZIP --> PREV["preview_img.png + 背景静态资源"]
+    ZIP --> T1["ToolA_1/\nTraining_Image_*.hobj + serialized_item_*"]
+    ZIP --> T2["ToolB_3/\nTraining_Image_*.hobj (按工具目录独立拷贝)"]
+    XML -. "Folder/Filename 引用" .-> T1
+    XML -. "HDevelop_XML 内嵌" .-> EE["Evaluate_Expression (无独立子目录)"]
 ```
 
 实测尺寸与目录佐证：
@@ -173,4 +204,4 @@
 
 - **直接观测事实**：启动对话框 5 分区与 10 个最近工程上限、`preview_img.png`/`notes` 双向存储、4 个官方 `.mvapp` ZIP 结构、`merlic_program.xml` 全量 40 个标签与 `Me_tr{...}` JSON 翻译标记、`QDomDocument`(68)/`QSaveFile::commit`/`QFileSystemWatcher`/`QUuid` PE 导入。
 - **机制级推断**：`QSaveFile` 原子替换 `.mvapp` 的精确阶段时序、`QFileSystemWatcher` 监听目标范围、`QUuid` 具体绑定字段。
-- **未知项**：`licensee_id`/`licensee_name` 字段与保护加密的关联算法（属许可保护范围，不深入逆向）；`RuntimeGUI` 内所有 `<property>` 键名全集（将在阶段 7 `G3.1–G3.2` 中结合 `.mvwidget` 展开）；`<Tags />` 在工业多标签分类场景下的完整子标签结构。
+- **未知项**：`licensee_id`/`licensee_name` 字段与保护加密的关联算法（属许可保护范围，不深入逆向）；`<Tags />` 在工业多标签分类场景下的完整子标签结构。`RuntimeGUI` `<property>` 键名全集已于阶段 7 提取（`132` 个唯一键），详见 [MERLIC_Designer架构、视图系统与Frontend运行器深度解析.md](./MERLIC_Designer架构、视图系统与Frontend运行器深度解析.md)。

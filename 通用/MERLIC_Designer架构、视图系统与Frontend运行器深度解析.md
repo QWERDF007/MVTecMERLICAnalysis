@@ -16,7 +16,44 @@
 | **TLS 回调与安全加固** | 4 条 TLS 回调位于 `__wibu05` | 1 条 TLS 回调位于 **`.text`** (`0x14025290c`, `ev_419534c0...`)；`dynamic_base`/`high_entropy_va`/`nx_compat`/`authenticode_present`/`debug_record_present` 启用；`DllCharacteristics.guard_cf` 位清零但 `LoadConfig.GuardFlags` 置 `IMAGE_GUARD_CF_INSTRUMENTED`（`ev_8c86010a...`） |
 | **SPDX SBOM 依赖栈** | `23` 包（含 `cppzmq`、`opentelemetry-cpp`、`QuaZip`、`WIBU`、`libcurl`） | **`7` 包**：`boost@1.91.0`、`fmt@12.2.0`、`rapidjson`、`cereal@1.3.2`、`nlohmann_json@3.12.0`、**`thrift@0.25.0`**（不含 `WIBU`/`cppzmq`/`sqlpp11`） |
 
-> **关键发现**：`merlic_frontend.exe` 同时链接 `Qt6WidgetsMVTec.dll`（334 符号，含 `QProxyStyle`）与 `Qt6QuickWidgetsMVTec.dll`（31 符号，含 `QQuickWidget`）及 `QQuickPaintedItem`，并通过 `WS2_32` + `OpenSSL` + `thrift` / `cereal` 作为瘦客户端连接 Creator 或 RTE 的 Frontend Server（`ws[s]://<HOST>[:<PORT>]/instances/<NAME>`、`unix:///.../me-<NAME>`，旧版 `tcp://` 仅兼容 `<=26.03`）。
+> **关键发现**：`merlic_frontend.exe` 同时链接 `Qt6WidgetsMVTec.dll`（334 符号，含 `QProxyStyle`）与 `Qt6QuickWidgetsMVTec.dll`（31 符号，含 `QQuickWidget`）及 `QQuickPaintedItem`，并通过 `WS2_32` + `OpenSSL` + `thrift` / `cereal` 作为瘦客户端连接 Creator 或 RTE 的 Frontend Server（`ws[s]://<HOST>[:<PORT>]/instances/<NAME>`、`unix:///.../me-<NAME>`，旧版 `tcp://` 仅兼容 `<=26.03`）。本轮补采 `inspect_pe_resources`（`ev_59ee01d3...`）实测其 `.rsrc` 含 `43` 项资源（`38` `RT_ICON`、`3` `RT_GROUP_ICON`、`1` `RT_VERSION` `684` B、`1` `RT_MANIFEST` `1,222` B），**无自定义 QML 资源项**（QML 资源应编入程序二进制数据段 `[机制级推断]`）。
+
+#### 图 ①：Creator 进程内 Designer 与独立 `merlic_frontend.exe` 双宿主架构
+
+```mermaid
+flowchart LR
+    subgraph CRE["merlic_creator.exe (AxProtector / F9)"]
+        DES["CMainWindow (Designer)\nCToolBox + CPropertyWidget + CEditableTabWidget"]
+        SRV["Frontend Server\n(MeZMQ / WS / UDS)"]
+    end
+    MVAPP["app.mvapp\n(<RuntimeGUI> 132 属性键)"]
+    W24["24 .mvwidget + SharedComponents.rcc"]
+    FE["merlic_frontend.exe (未加壳 / 零 WebEngine)\nQQuickWidget + OpenSSL + Thrift"]
+
+    W24 --> DES
+    W24 --> FE
+    DES -->|"保存"| MVAPP
+    FE <-->|"ws[s]:// 或 unix://"| SRV
+    MVAPP -.-> SRV
+```
+
+#### 图 ②：Designer 设计期保存与 Frontend 运行期交互时序
+
+```mermaid
+sequenceDiagram
+    participant D as 开发者 (F9 Designer)
+    participant C as merlic_creator.exe / rte
+    participant F as merlic_frontend.exe
+
+    D->>C: 拖拽小组件并绑定 Tool / Parameter
+    D->>C: 保存至 app.mvapp (<RuntimeGUI>)
+    F->>C: 连接 ws[s]://<host>/instances/<name> 或 unix://
+    C-->>F: 下发视图定义 + 参数初始值
+    loop 运行期 CycleTime=50ms
+        C-->>F: 推送状态 / 结果 / 视频帧 (QtMultimedia)
+        F->>C: 可选 acquireWriteLock / 触发参数变更
+    end
+```
 
 ---
 
@@ -36,9 +73,18 @@
 1. **`demonstrate_evaluate_expression.mvapp`**（PID `30028`，Designer `hwnd=9374434`，`94` UIA 节点，`p7_1_dee_designer.png` / `p7_1_dee_tab2.png`）：
    - 视图标签：`主菜单`（XML 为 `Me_tr{"context":"CMainWindow","text":"Main"}` 被误译为`主菜单`！）/`Fuses Counts`/`Arithmetic`/`+`；
    - 主视图（`800×650`, `backgroundImageY=50`, `merlic_800x600-b.png`）内嵌 `MERLICTabView`（设计态占位文本 `"tabView1"`）；切至 `Fuses Counts`（`796×406`）可见蓝色 `imageDisplay1`、`MERLICTable`（`Red/Blue/Yellow` × `Number/Parity`）及中文工具名后缀（`评估表达式`）。
+
+#### 图 1：`demonstrate_evaluate_expression.mvapp` Designer 主视图（实证 `Main` 误译为 `主菜单`）
+
+![demonstrate_evaluate_expression Designer 主视图实景](./images/p7_1_dee_designer.png)
+
 2. **`measure_distance_to_center_led.mvapp`**（PID `29748`，Designer `hwnd=4262440`，`92` UIA 节点，`p7_2_led_designer.png`）：
    - 视图标签：`Main`（无 `Me_tr{}` 封装，保持英文）/`Thresholds`/`Info`/`+`；
    - 主视图（`800×600`, `#D3D3D3`）展示 `MERLICDialogButton` ×2（`Info` 与 `Modify Thresholds`）、`MERLICSemaphore`（`Good`）及 `MERLICText`。
+
+#### 图 2：`measure_distance_to_center_led.mvapp` Designer 主视图（英文 `Main` 标签与对话框按钮）
+
+![measure_distance_to_center_led Designer 主视图实景](./images/p7_2_led_designer.png)
 
 ---
 

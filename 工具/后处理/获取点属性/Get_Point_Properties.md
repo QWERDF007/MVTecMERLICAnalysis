@@ -75,11 +75,21 @@ flowchart TD
 
 ### 3.2 输入参数与输出结果全矩阵
 
-| 参数名 | Creator 中文名（`.qm`） | 方向 | `type_list` / `sem_type` | 多值 |
+| 参数名 | Creator 中文名（`.qm`） | 方向 | `<docu>` `type_list` / `sem_type` / 默认 | `mixed_type` / `multivalue` |
 | :--- | :--- | :---: | :--- | :---: |
-| `Image` | 图像 | `io` | `byte` / `image` | `mv=false` |
-| `Point` | 点 | `ic` | `integer\|real\|string` / `roi` | `mv=true` |
-| `X` / `Y` | `X` / `Y` | `oc` | `real` / `coordinates.{x,y}` | `mv=true` |
+| `Image` | 图像 | `io` | `byte` / `image` / `mc=false` | `—` / `mv=false` |
+| `ToolHandle` | `ToolHandle` | `ic` | `integer` / `tool_handle` / `default=integer` | `—` / `—` |
+| `Point` | 点 | `ic` | `integer\|real\|string` / `roi` / `default=real` | `optional` / `mv=true` |
+| `X` | `X` | `oc` | `real` / `coordinates.x` / `default=real` | `false` / `mv=true` |
+| `Y` | `Y` | `oc` | `real` / `coordinates.y` / `default=real` | `false` / `mv=true` |
+
+#### `Get_Point_Properties_Info` 契约与文件签名 `[观测事实]`
+
+| 字段 / 输出项 | 实测定义 |
+| :--- | :--- |
+| `Version` / `Configuration` / `Training` | 均为 `default_type="string"`, `type_list=[string]`, `mixed_type="false"`, `multivalue="optional"` |
+| `<chapters lang="en_US">` | `Postprocessing`（与官方顶层分类一致） |
+| `<signature version="1.0" app="MERLIC">` | 64 字节（`128` 十六进制字符），前 `16` 位 `93979C5C213BF7CA` |
 
 ### 3.3 全生命周期交互时序图
 
@@ -100,9 +110,16 @@ sequenceDiagram
     end
 ```
 
-## 4. 与 `Create_Point` 互逆桥接
+## 4. 与 `Create_Point` 互逆桥接及同族对比
 
-- `Create_Point` 将数值 `(X, Y)` 封装为点 ROI；本工具执行逆操作，将点 ROI 拆回数值数组 `X`/`Y`。
+- **互逆桥接**：[`Create_Point`](../../预处理/ROI/创建点/Create_Point.md) 将数值 `(X, Y)` 封装为点 ROI；本工具执行逆操作，将点 ROI 拆回数值数组 `X`/`Y`。
+- **后处理几何属性提取族横向指针**：
+  - 点 → `Get_Point_Properties`（`2` 数值输出：`X`, `Y`）；
+  - 圆 → [`Get_Circle_Properties`](../获取圆属性/Get_Circle_Properties.md)（`4` 输出：`X`, `Y`, `Radius`, `Area`）；
+  - 线段 → [`Get_Segment_Properties`](../获取段属性/Get_Segment_Properties.md)；
+  - 平行矩形 → [`Get_Paraxial_Rectangle_Properties`](../获取与坐标轴平行的矩形属性/Get_Paraxial_Rectangle_Properties.md)；
+  - 旋转矩形 → [`Get_Rectangle_Properties`](../获取矩形属性/Get_Rectangle_Properties.md)。
+- **常见上游来源**：[`Measure_Point_To_Point`](../../处理/综合测量/测量点到点/Measure_Point_To_Point.md) / [`Measure_Segment_To_Segment`](../../处理/综合测量/测量段到段/Measure_Segment_To_Segment.md)（`Intersection_Point`）/ [`Measure_Circle`](../../处理/测量/测量圆/Measure_Circle.md)（圆心点）。
 
 ## 5. 临时内存态实测案例
 
@@ -125,4 +142,9 @@ sequenceDiagram
 
 ## 7. 排错指南与工程最佳实践
 
-- 提取到多个点坐标后可直连 [`Sort_Coordinates`](../坐标排序/Sort_Coordinates.md) 按 `X` 或 `Y` 统一排序，确保输出顺序与产线工位/矩阵编号一致。
+| 排查场景 | 现象 / 风险 | 建议动作 |
+| :--- | :--- | :--- |
+| **空 `Point` 输入** | `Tool_State=[0; 确定]`，输出为空元组 | 在下游 `Evaluate_Expression` 使用前先判断 `|X| > 0`，防止索引越界 |
+| **多点输出无序** | 顺序依赖上游检测遍历序 | 直连 [`Sort_Coordinates`](../坐标排序/Sort_Coordinates.md) 按 `X` 或 `Y` 统一排序 |
+| **传入非点 ROI** | 错误码未在本轮实测（`[未知项]`） | 仅接入点 ROI（`Measure_*` / `Create_Point` / 手绘点按钮） |
+| **与标定域配合** | 已标定输入下输出单位尚未实测 | 量产接入标定流程时用已知基准点比对像素/物理值 |
