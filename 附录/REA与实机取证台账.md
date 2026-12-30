@@ -685,3 +685,35 @@
 | `rt_rest_errors.png` | `34,821` | `7740925ab3b93d874ee86ee601989ebb5b2f5d1130bedd87b10c332ca4d2cea9` |
 | `rt_rest_api_docs.png` | `174,151` | `87086b43e229ec20f6c350c05f3e67ca674981967a6b8dba5fff5570770214a2` |
 | `rt_frontend_live.png` | `203,485` | `5ba94d6043a106909f2f237e9bd66edc16748f9bf6062f934e04d96f72d19fed` |
+
+---
+
+## REA `7.2.0` 开发链路实战补采台账（`DEV.DBG` 独立导出包 `19` 条，`unknowns=0`） `[观测事实]`
+
+> 说明：本轮基于 `rea-agents` **`7.2.0`** 独立导出包 `merlic_26_10_rea_bundle_v72_dev.json`（`3,405,464` B，**`19`** 条记录 / `0` unknowns；历史 `422` 条基线保留于 `merlic_26_10_rea_bundle_v72.json`）。完整解读见 [开发链路实战_通信插件SDK实编与HDevelop远程调试协议深度解析.md](../通用/开发链路实战_通信插件SDK实编与HDevelop远程调试协议深度解析.md)。
+
+### 1. `pMVrt_probe_{mt,md}.dll` 双构建与 `hdevenginecpp.dll` 静态证据（`16` 条）
+
+| 目标文件 | 大小 (B) / SHA-256 | 操作与 Evidence ID | 核心观测 |
+| :--- | :--- | :--- | :--- |
+| `pMVrt_probe_mt.dll`（`/MT`） | `288,768` / `d9caa100b266c4b01c174711739f02caa65bed3106e5529a235e9e31f1246e06` | `inspect_pe_imports` `ev_8054697e9f283f2ff9abe1e29d20e46f1b8ff64eb6b6793e8943ab5e58a8b290`<br>`inspect_native_exports` `ev_f4a4f10ff457eb0beedc4ba53efd996ddabfce669d06e4f59d3d7d108b3fd875`<br>`inspect_byte_entropy` `ev_1ee4abadaa7b14b998b849b004692d817e5d046e874a5a1a30e4396baec56a46`（summary `ev_95fd8f01b35cbc03c6967310997f5a48c9495388b5305ad977cc8ea24775b59a`）<br>`inspect_binary_hardening` `ev_f19b400ebccd1619de7045f6d136cf6f84d04433fc9c89234fe5067517d7a58a` | `2` DLL（`communicator.dll(31)`, `KERNEL32(89)`）；导出 `MVDetails`/`MVInfo`/`MVInit_V2`；熵 `6.3105`；CFG/ASLR/DEP 开启（未签名） |
+| `pMVrt_probe_md.dll`（`/MD`） | `41,984` / `8324cfe2e46018de2ef6932e9350bce2c56a55d04ed2ce646c997c3bab5b803f` | `inspect_pe_imports` `ev_9c864c5b42adf4b2fbfff3d268f665f98668c206b332bfe173119805ce271584`<br>`inspect_native_exports` `ev_3b7366f763ce24ffee084c0e16119ae2d69b30fb489356a83d9322299cf80fa3`<br>`inspect_byte_entropy` `ev_b1fa50315fc39b55fc889313bcc65a79e27cd374aca3da13fece75197eb18acd`（summary `ev_9ea8ce8d1e60b1630a3197f316ffc46f35c3366d67982629e16304813b9b7e4e`）<br>`inspect_binary_hardening` `ev_bf5e68e77e1b5b94a26624e792d376a70950ff5a9c4e182baa4870d131a8d104` | `9` DLL（含 `MSVCP140(41)`, `VCRUNTIME140(9)`, `api-ms-win-crt-*`）；导出同左；熵 `5.7783`；加固同左 |
+| `hdevenginecpp.dll` | `26,530,168` / `7092d0098dd00472b39b6eef12b98f77a3fd4c00609483d374eb5ac3dabd4d83` | `inspect_file_strings` `ev_9ab7b39281e27aaa8db8081f52ce3bc5f7daf1db83faf6010a41166f78378c65` / `ev_7afdcfca007131a643c3bb109dcd56e1bd2b1b9bbf3ca308f8cbc8149bfdae68` / `ev_de727f88fd3133b7eb668ffde3d1daa59864da6603a880687083ac6c402e90bf`<br>`inspect_analysis_view` `ev_00b8119b0055266b7db14cb66e54a6d7b44cdcfec2835dd9143a0f65883f6e44` / `ev_211cfe87a975a8fad96a4b8a50dbdda6b71d42be28553b4092121cd9d0db0f5a` / `ev_60478d03a5c8abe19d0c666161da121fb074f6f188d3a3de265ef2b28afdd4d9` | 定位 `0x127071f` 注册服务 `session`/`debug`/`notifications` 与 `30` 个 Apache Thrift `HenDebug*` RPC |
+
+### 2. 运行态进程采样（`3` 条 `sample_windows_process`）
+
+| 进程（PID） | SHA-256 | Evidence ID | 核心观测 |
+| :--- | :--- | :--- | :--- |
+| `merlic_communication_plugin_host.exe` (`33540`, MD) | `b175e3a19f8ce030a4e03ade046d62f3fed425f7bc401bbb9b54e17069911e98` | `ev_be0a3679931fae4197d4086c68054353774592aad617978c4cfd1bfd168fa2b1` | `57` 模块 / `339` 句柄 / `18` 线程 / `17,915,904` B priv / `28,692,480` B WS |
+| `merlic_communication_plugin_host.exe` (`30928`, MT) | `b175e3a19f8ce030a4e03ade046d62f3fed425f7bc401bbb9b54e17069911e98` | `ev_da218ca84d6056b102ac3a8f1d475dafb8cb583b2ce65f6d47e7d46e4c95908e` | `57` 模块 / `339` 句柄 / `18` 线程 / `17,932,288` B priv / `28,848,128` B WS |
+| `merlic_creator.exe` (`36516`, 自定义工具挂载态) | `fa753a1ef77bd31441d1f3133a26f444c58ddcd4ba3d427c6a490da845344b77` | `ev_77a52feca38f3c1f507b4cb7f06f487ebba4db97e9e04eb93c4591ef0768762e` | `215` 模块 / `193` 线程 / `1,969` 句柄 / `1,627,353,088` B priv / `1,470,398,464` B WS |
+
+### 3. 本轮归档截图与核心脚本哈希（`通用/images/dev_*.png`，`2` 张）
+
+| 文件名 | 大小 (B) | SHA-256 |
+| :--- | ---: | :--- |
+| `dev_probe_callbacks_live.png` | `232,738` | `0d7bec862ee594ecee998222f906edc1222af9a09490067c8724605f4041b100` |
+| `dev_check_wafer_quickinfo.png` | `304,266` | `5f11c02fc8ea723104258027e3c641f4dff310ed35ac60b2866d2cfbeb9ae943` |
+| `MERLICDefinedOperators.hdpl`（对照基准） | `62,430` | `498ecf5a39203919a7a5a49fe9f52f4b1477151d7f5ea5ac935bccd8f7f6dacc` |
+| `MERLICDefinedOperatorsRemoteDebugWrapper.hdpl`（对照基准） | `62,870` | `249606f178d7e422b1b375ffd18fd5bec05c772a7662e999ace0768eefd94037` |
+| `Check_Wafer.hdpl` / `ConvertTool.py` | `6,150` / `6,295` | `f25a8a993bba7400...` / `7f992a4cd67de328...` |

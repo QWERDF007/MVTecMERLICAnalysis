@@ -221,7 +221,7 @@ flowchart TD
 
 ### 3.2 关键反差核验：“随附源码” vs “实盘二进制” `[观测事实]`
 
-1. **CRT 链接方式实锤不一致**：3 份示例 `CMakeLists.txt` 全部声明静态 CRT `MultiThreaded$<$<CONFIG:Debug>:Debug>`（`/MT`），但实盘编译出的 `pMVaction-sender.dll`、`pMVevent-logger.dll`、`pMVsave-images.dll` 全部动态导入 **`MSVCP140.dll` + `VCRUNTIME140.dll` + `VCRUNTIME140_1.dll` + `api-ms-win-crt-*.dll`**（`/MD`）。
+1. **CRT 链接方式实锤不一致**：3 份示例 `CMakeLists.txt` 全部声明静态 CRT `MultiThreaded$<$<CONFIG:Debug>:Debug>`（`/MT`），但实盘编译出的 `pMVaction-sender.dll`、`pMVevent-logger.dll`、`pMVsave-images.dll` 全部动态导入 **`MSVCP140.dll` + `VCRUNTIME140.dll` + `VCRUNTIME140_1.dll` + `api-ms-win-crt-*.dll`**（`/MD`）。（**后续实战验证**：已在 [开发链路实战_通信插件SDK实编与HDevelop远程调试协议深度解析.md](./开发链路实战_通信插件SDK实编与HDevelop远程调试协议深度解析.md) 中离线编译最小 `/MT` 与 `/MD` 双版本 `pMVrt_probe_{mt,md}.dll` 并双双实载于 `merlic_communication_plugin_host.exe`，验证 `bin\x64-win64\` 已随附完整 VC142 运行库且 `14` 个 `MV_*_Clear` C ABI 保障跨 CRT 堆隔离。）
 2. **`communicator.dll` 绑定分化**：只有 `3` 个示例插件静态导入 `communicator.dll`（`133/105/136` 个符号）；其余 `8` 个官方标准插件（含 C++ 与 Rust 编写）全部 `0` 导入 `communicator.dll`（具体内部绑定方式为 `[机制级推断]`：可能静态链接或由 `MVPlugin_t` 句柄分发）。
 3. **唯一 Rust 通信插件**：`pMVREST.dll` 经 `inspect_rust_binary`（`ev_2ef4b5ce...`）捕获 `/rustc/25ef9e3d85d934b27d9dada2f9dd52b1dc63bb04/` 路径推断（偏移 `1,990,048`），配合 `sboms\x64-win64\pMVREST.dll.spdx.json`（**`242`** 包）确认其基于 **`axum 0.7.9` + `hyper 1.5.1` + `tokio 1.43.1` + `tower 0.5.2` + `tower-http 0.6.2` + `serde 1.0.216` + `openapi-path-templating 2.2.1` + `tracing 0.1.41`** 构建。`inspect_pe_resources`（`ev_08986a34...`）确认 PE 资源仅含 `1` 个 `RT_VERSION`（`596` B），故 `425,984` B 高熵段不位于 `.rsrc` 节。
 
