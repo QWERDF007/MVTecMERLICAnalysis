@@ -630,3 +630,58 @@
 | **T4** `sub\r4_test.hobj`（空区域对照） | `19` B<br>`9f6834821bbbcba4f6e9bce88c0b065309e89ba114b57822db5e60fb910a7e5f` | `ev_e9e07460168fd5b2940337af095db005400ff521b42e869f567bc959e448588e`（熵 **`2.0785`**，`runs=[]`） | 空容器 `48-4F-42-4A-00-03-00..00-48-4F-42-4A`；对照空 `r4_test.reg` 为 `0` B（均 `[0; 确定]`） |
 
 - **限制与未知项**：REA 原生 `observe_native_ui` 仅支持 macOS，Windows 实机操作由 UIA + `RealClick`/`RealDblClick` + `PrintWindow` 完成；窄参数框显示存在前缀/小数截断（如 `ui...`/`re...`/`66.6...`/`26496.0...`），未通过 Frida/内存读取抓获未截断内部值；`int1`/`int2`/`int4`/`int8`、`Create_Directories=0` 报错码与 `Buffer_Size` 满载滑窗淘汰尚未实测。
+
+---
+
+## REA `7.2.0` 运行态协议与 IPC 实测补采台账（`+31` 条，总计 `422` 条 / `unknowns=0`） `[观测事实]`
+
+> 说明：基于 `rea-agents` **`7.2.0`**（导出包 `merlic_26_10_rea_bundle_v72.json`，`24,291,258` B，累计 **`422`** 条记录 / `0` unknowns）；新增 **`31`** 条记录（`7` `inspect_file_strings` + `7` `inspect_analysis_view` + `8` `inspect_sqlite_database` + `4` `sample_windows_process` + `5` `observe_native_ui`）。完整解读见 [运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md](../通用/运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md)。
+
+### 1. `inspect_file_strings` 与摘要视图（`14` 条）
+
+| 目标文件 | SHA-256 | `inspect_file_strings` Parent EV | `inspect_analysis_view` Summary EV |
+| :--- | :--- | :--- | :--- |
+| `communicator.dll` | `54410a7a8b027c41a546dca52f71b61c5d791d6d163190a263803faecb47a804` | `ev_bd8d75efb7badd9a0cc11d800c6ee6bdc3459cd2ac679202995ba752c54160c5` | `ev_efd650c952dbeeab185938264f262d659eefc468218996501db11e4759abb948` |
+| `merlic_communication_plugin_host.exe` | `b175e3a19f8ce030a4e03ade046d62f3fed425f7bc401bbb9b54e17069911e98` | `ev_09ae176a96ffd676022de1b7da043c3d28186f32d99c28cefa16a9ae38c6744c` | `ev_db15a14f5bdfe9d4e60d420f188b10dcfb9955057c3d36760b7501d2396f06f6` |
+| `merlic_directory_agent.exe` | `9c576346b0dd5c988400e065452c154a53b8bd555c1795cea13961dac7d87c27` | `ev_146bad25a8b028c3675dc5454b12af6bf4b4056489d8350c96d87fb15a82f5a2` | `ev_474121c92627674c59d781238ba9bfbea42b140f8755bb5d899173e910924ee5` |
+| `merlic_frontend.exe` | `d5daff7f845d7ebde5b089a68a89e389151335c0e46fdd5c16177d5b67f421ba` | `ev_e6ca91b650eeb8f6236e4ebf1c6d4731833f704481f49244a352cf4f2de2fdf6` | `ev_7a161caab7688a2a5d5c16a90387c904ef39005f92dd1e65a780a182fbec4023` |
+| `merlic_rte.exe` | `0d756c2bcc6d44ab9a69142516aac6db87338b9cd3a28c3cb5c042df32c2fdd4` | `ev_3c2e79b4a7684c4325e6cf40000bc9d7c216a40f4fd658c7ba40ad3ca4ae29a0` | `ev_b97b8d5a08718f07926f7f7998b148473c0c3c4a6b12c2c85bb2de93fbf8a895` |
+| `merlic_sqlite.dll` | `78cb2f7cc9a98649514a5b33cc4c22bac8d79e24ad3c2f687d0e72eb0a857f7d` | `ev_041e88699ff260b7d3b95065a9f865cf3d6c94d7b27102f07135be802c05369c` | `ev_d1f43e1d04606ecb7c08c379e75662bb550ea6b54268f4a61ebdcdf35cef56bf` |
+| `pMVREST.dll` | `5ba86bcf40c5aae80c32e92feb989f4367649d97b51a16a02aa7b87d1482f601` | `ev_21929f88314e3bbd362dc87cdae2cdd15e55c222d4b50721a2104a377fe86960` | `ev_4b4c4bfbdefef3c1cce1a1054774f0128b2218f7067fa84457c821883ffef372` |
+
+### 2. `inspect_sqlite_database`（`8` 条，SQLite `3.54.1`）
+
+| 数据库 / 范围 | SHA-256 | Evidence ID | 备注 |
+| :--- | :--- | :--- | :--- |
+| `ext_images.db`（全库 `8,192` B） | `e7e7466e7bd5033bf2c076a5372462a5ca1cb0cf78a1d92b1c9da1adf97eb0b7` | `ev_25cb4c7740bda69c34a1e657ef6494b67bc4cca53ee013b8ec88622c845cc8b6` | 单表 `image_pool` |
+| `template_extracted.mudb`（全库 `11,264` B） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_615a4fd31d7c78492bdcd6cbcb9335af5ae9be5d16160bc9e940e5c6510c0968` | `6` 业务表 + `sqlite_sequence` |
+| `template_extracted.mudb`（`information`） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_a345b3d3a59ca023f52051092696183f27b6570671444922cb335dfad3f8af11` | `("VERSION","2.1")` |
+| `template_extracted.mudb`（`users` 非敏感列） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_dcc4f3ca5c83d9084432c78aee69dfa2f33fed94c771458829a83e375f12679a` | 排除 `password` 列 |
+| `template_extracted.mudb`（`usergroups`） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_303ca856947627b3b49bccbd6866428c285acb1964dcaa711a39845f87463f9d` | `(1,"administrator",0,0,NULL,0)` |
+| `template_extracted.mudb`（`user_usergroup`） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_36c31d09d537fce63ca091be0c6cf05b0480b6a659fa06fffdc0111267308a73` | `(1,1)` |
+| `template_extracted.mudb`（`usergroup_viewaccess`） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_290077a2c21bbac37b4a1a3f55408ab314e1ba501cd4635f4c43663724d11961` | `(1,0,2)` |
+| `template_extracted.mudb`（`user_preferences`） | `dfc3265db9e2bea0ed8f16b1e1af62d03ef8861eaf08b9329169fd0959b1ceb5` | `ev_e3919f26fb5ae8a88899767656c809eb5825d5dd8592b3473e8108425c457749` | `0` 行 |
+
+### 3. `sample_windows_process` 与 `observe_native_ui`（`9` 条）
+
+| 操作 / 进程（PID） | SHA-256 | Evidence ID | 核心观测 |
+| :--- | :--- | :--- | :--- |
+| `sample_windows_process` `merlic_directory_agent.exe` (`36612`) | `9c576346b0dd5c988400e065452c154a53b8bd555c1795cea13961dac7d87c27` | `ev_b79224c7ae9f0251b8696801da2ed2c0dad9967813791c963e6590ada585b2c0` | `7` 采样 / `26` 模块 / `95` 句柄 / `5→4` 线程 |
+| `sample_windows_process` `merlic_communication_plugin_host.exe` (`33796`) | `b175e3a19f8ce030a4e03ade046d62f3fed425f7bc401bbb9b54e17069911e98` | `ev_f87b7681e0ed13ea8299b2e52d28235cd69ad0506d6cb62af670b06baf243a0c` | `7` 采样 / `60` 模块 / `364` 句柄 / `5` 个 `tokio-runtime-worker` |
+| `sample_windows_process` `merlic_rte.exe` (`35332`) | `0d756c2bcc6d44ab9a69142516aac6db87338b9cd3a28c3cb5c042df32c2fdd4` | `ev_c308711886636da4af1bfa354038e50ddee82e66bd2861007ec935b6ec9d0ca4` | `7` 采样 / `100` 模块（含 `merlic_sqlite.dll`）/ `614` 句柄 / `71` 线程 |
+| `sample_windows_process` `merlic_frontend.exe` (`35932`) | `d5daff7f845d7ebde5b089a68a89e389151335c0e46fdd5c16177d5b67f421ba` | `ev_98461dd02dead06240de6465a94b439a774e2e811223b4d9cc2bec38061e8767` | `9` 采样 / `154` 模块 / `771→736` 句柄 / `MerlicClientWorkerThread` |
+| `observe_native_ui` `merlic_frontend.exe` | `d5daff7f845d7ebde5b089a68a89e389151335c0e46fdd5c16177d5b67f421ba` | `ev_00d076fddc2b3a01fc5908d52cfbbc6ea7e4131506784e6531dc8ae52c186a86` | `Measure Distance Between Edge and Circle`（`16` 节点） |
+| `observe_native_ui` `merlic_rte_setup.exe` | `a2918daf3722021eb3b7b828d69609699a35c0c1328434ed46fea52a42374f29` | `ev_f2396131e6cbeea6d35b761af54009185b6268d2e88bece1fe1ab5d80c0f4a93` | `Connect to instance`（`5` 节点） |
+| `observe_native_ui` `merlic_rte_setup.exe` | `a2918daf3722021eb3b7b828d69609699a35c0c1328434ed46fea52a42374f29` | `ev_c5d2a216534bfe52577bfdf602f798e9d4d5244b36a3adce173ad0f67552b83d` | `Communication` 选项卡（`21` 节点） |
+| `observe_native_ui` `merlic_rte_setup.exe` | `a2918daf3722021eb3b7b828d69609699a35c0c1328434ed46fea52a42374f29` | `ev_7d345d1ef585a583222a36e0653ae7cc8195bdd730f19daf76e22d80631a966f` | `rt-ipc-probe` 操作态快照 1 |
+| `observe_native_ui` `merlic_rte_setup.exe` | `a2918daf3722021eb3b7b828d69609699a35c0c1328434ed46fea52a42374f29` | `ev_8ff7b7e9b67dd4530d582f3abbb22197b07d9f1cceb639fb1b23288122aba30b` | `rt-ipc-probe` 操作态快照 2 |
+
+### 4. 本轮归档截图（`通用/images/rt_*.png`，`5` 张）
+
+| 文件名 | 大小 (B) | SHA-256 |
+| :--- | ---: | :--- |
+| `rt_rest_states.png` | `67,241` | `0d9c23e655ffb0bc948f62df5538b93e4d1514be552ef8becd4b7cb90a9e83d9` |
+| `rt_rest_results.png` | `24,646` | `3dcc1f677b83acc12d7da7a6bb5b74d399a4f233875b9ee4e58f6122c582caee` |
+| `rt_rest_errors.png` | `34,821` | `7740925ab3b93d874ee86ee601989ebb5b2f5d1130bedd87b10c332ca4d2cea9` |
+| `rt_rest_api_docs.png` | `174,151` | `87086b43e229ec20f6c350c05f3e67ca674981967a6b8dba5fff5570770214a2` |
+| `rt_frontend_live.png` | `203,485` | `5ba94d6043a106909f2f237e9bd66edc16748f9bf6062f934e04d96f72d19fed` |

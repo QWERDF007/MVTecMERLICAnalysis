@@ -1,7 +1,7 @@
 # Communicator SDK、通信插件源码示例、REST 多语言客户端与配套运行资源深度解析
 
 > **覆盖范围**：`include\mvtec\`（**`67`** 头文件）、`lib\x64-win64\communicator.lib`、`cmake\CommunicatorConfig*.cmake`（`v2.2.3`）、`examples\communication_plugins\`（**`25`** 份 C++ 官方源码）、`examples\rest_plugin_clients\`（**`16`** 份 C#/Go/Python/Rust/Web 客户端）、全量 **`11 × pMV*.dll` + `4 × mpi*.dll` + `6 × hio*.dll` + `libzmq-mt-4_3_5.dll` PE 导入矩阵**、以及 `genicam\`（`57` DLL + `11` 许可）、`calib\`（`10`）、`www\`（`5`）、`drivers\windows\GevStreamingFilter.exe`、`hAcqUSB3VisionElevate.exe`、`som.d\`。  
-> **关联文档**：[图像源配置与26.10通信架构深度解析.md](./图像源配置与26.10通信架构深度解析.md)（`G2.4` 总架构）｜[自定义工具加载与开发规范深度解析.md](./自定义工具加载与开发规范深度解析.md)（`G4.3`）｜[REA与实机取证台账.md](../附录/REA与实机取证台账.md)（`R2.1–R2.6` 全量 Evidence ID）  
+> **关联文档**：[图像源配置与26.10通信架构深度解析.md](./图像源配置与26.10通信架构深度解析.md)（`G2.4` 总架构）｜[自定义工具加载与开发规范深度解析.md](./自定义工具加载与开发规范深度解析.md)（`G4.3`）｜[运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md)（`pMVREST` 实测闭环）｜[REA与实机取证台账.md](../附录/REA与实机取证台账.md)（`R2.1–R2.6` 全量 Evidence ID）  
 > **合规与边界声明**：本专题全程仅执行静态源码阅读与 REA 便携 PE 结构分析（零启动运行 `merlic_rte.exe`、`merlic_communication_plugin_host.exe`、`somctl.exe` 或任何监听端口）；对 `som.d\`、`CodeMeterRuntime64.exe`、`*.wibu.exe` 仅记录文件身份与架构角色，**不涉及** DRM/AxProtector/许可/证书校验逆向。
 
 ---
@@ -12,7 +12,7 @@
 | :--- | :--- |
 | **`[观测事实]`** | ① `include\mvtec\` 全量 `67` 头文件与 `cmake\`/`lib\` 导入配置；② `examples\communication_plugins\` `25` 份源码与 `examples\rest_plugin_clients\` `16` 份客户端源码；③ **新增 `23` 份 `inspect_pe_imports`**（`11 pMV*`、`4 mpi*`、`6 hio*`、`libzmq-mt-4_3_5.dll`、`GenApi_MD_VC142_v3_5.dll`）、`GenApi` `573` 导出摘要、`2` 份 `inspect_pe_resources`（`hAcqUSB3VisionElevate.exe`、`pMVREST.dll`）、`pMVREST.dll` `inspect_rust_binary` + SPDX SBOM（`242` 包）；④ `calib\`、`www\`、`genicam\License_ReadMe.txt`、`som.d\installationConfig.yml` 全量静态核验。 |
 | **`[机制级推断]`** | ① `8` 个标准 `pMV*.dll` 均不直接导入 `communicator.dll`，推断其静态链接了 Communicator 侧库或通过 `MVPlugin_t` / `MV_GetCommunicatorSymbols` 间接解析符号；② `hioAdvantech.dll` / `hioContec.dll` / `hioInterface.dll` 仅导入 `KERNEL32.dll`，推断其运行期经 `LoadLibrary`/`GetProcAddress` 动态加载厂商驱动 SDK；③ `hAcqUSB3VisionElevate.exe` 清单为 `asInvoker`，推断需由父进程 `hAcqUSB3Vision.dll` 通过 `ShellExecuteExA` 以 `runas` 动词提权拉起。 |
-| **`[未知项]`** | ① 本机无 Ghidra/IDA/Kuna，未执行原生指令反编译；② `pMVREST.dll`（`rest_plugin.dll`）偏移 `4,739,072` 起 `425,984` B 高熵段**不在 PE 资源目录内**，具体内容（压缩静态前端资源或其他数据）未解码；③ 未启动插件宿主/REST 插件执行动态端口监听或抓包验证；④ `pMVREST.dll` 未嵌入 `.dep-v0`（cargo-auditable），`rustc` 版本仅从 `/rustc/<40-hex>/` 路径推断。 |
+| **`[未知项]`** | ① 本机无 Ghidra/IDA/Kuna，未执行原生指令反编译；② `pMVREST.dll` 偏移 `4,739,072` 起 `425,984` B 高熵段**已于运行态实测阶段闭环**为内嵌 Inter WOFF/WOFF2 字体、SVG 状态机图与 Swagger UI 资源包（详见 [运行态协议实测文档](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md) `§1.1`）；③ `pMVREST.dll` 未嵌入 `.dep-v0`（cargo-auditable），`rustc` 版本仅从 `/rustc/<40-hex>/` 路径推断。 |
 
 ---
 
@@ -327,11 +327,11 @@ sequenceDiagram
 
 | # | 位置 | 实测发现 |
 | :-: | :--- | :--- |
-| **1** | `examples\rest_plugin_clients\web\action_status\index.html`（L226–232） | **`Stop` 状态轮询路径 Bug**：`POST` 目标为 `/api/v1/state_machine/actions`，下一行却轮询 `/api/v1/recipes/actions/${response_stop.action_id}/status` |
+| **1** | `examples\rest_plugin_clients\web\action_status\index.html`（L226–232） | **`Stop` 状态轮询路径 Bug（已实测复现）**：`POST` 目标为 `/api/v1/state_machine/actions`，下一行却轮询 `/api/v1/recipes/actions/${response_stop.action_id}/status`。运行态实测确认两路由共享同一内存动作表（未按类别过滤），故 `Stop`（`action_id=8/293`）与反向 `StartSingleJob`（`55`）跨路由查询均静默返 `200 OK`（详见 [运行态协议实测文档](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md) `§1.4`） |
 | **2** | `examples\communication_plugins\*\CMakeLists.txt` vs 实盘 `pMV*.dll` | 源码声明静态 CRT（`MultiThreaded`），实盘 3 份示例 DLL 均动态导入 `MSVCP140`/`VCRUNTIME140`/`api-ms-win-crt-*`（`/MD`） |
 | **3** | `examples\communication_plugins\save-images\Config.h`（L116 vs L264） | `Config::filename_format` 结构体默认为 `ResultIdAndName`，而 `ConfigDescription` 对外默认值设为 `ResultIdAndDataIdx`；枚举名含拼写 **`TimeAndDatatIdx`**（映射字符串仍为 `"Time and data index"`） |
 | **4** | `examples\communication_plugins\save-images\Config.cpp`（L6） | 文件头注释误写 `Config.h` |
 | **5** | `examples\communication_plugins\action-sender\CommandProtocol.cpp`（L52） | `case Type::GetResultListFiltered:` 缺少显式 `break;`（因后续 `Halt..GetSystemStatus` 仅空 `break`，无运行时副作用） |
 | **6** | `include\mvtec\plugin\mv_class_v2.h`（L6） | 文件头注释仍写 `plugin API version 1` |
 | **7** | `som.d\installationConfig.yml` vs `somctl.exe` | 配置记录 `somVersion: 1.8.1.2069`，而 `somctl.exe` Go 模块元数据记录 `v1.8.2-0.20261104104911-4424f08fb78e+dirty` |
-| **8** | `pMVREST.dll` 偏移 `4,739,072`（`425,984` B 高熵段） | 已确认不在 PE `.rsrc` 资源目录内；具体负载内容仍为 **`[未知项]`** |
+| **8** | `pMVREST.dll` 偏移 `4,739,072`（`425,984` B 高熵段） | **已闭环（REA `7.2.0` `ev_21929f88...` / `ev_4b4c4bfb...`）**：非加密/非 `.rsrc`，实际为内嵌 **28 个 Inter WOFF/WOFF2 字体 + 3 个 SVG + Swagger UI/SPA 静态资源**（详见 [运行态协议实测文档](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md) `§1.1`） |

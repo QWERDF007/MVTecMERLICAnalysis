@@ -67,7 +67,8 @@ sequenceDiagram
 
 ---
 
-## 4. 诚实边界
+## 4. `.mudb` v2.1 模板 Schema 实证与诚实边界
 
-- `[未知项]` 因未创建或读取真实 `.mudb` 文件（避免修改环境及触碰用户凭据），`.mudb` 的内部表结构、密码哈希算法及盐值未做静态/动态分析。
+- **`[观测事实]`（REA `7.2.0` `inspect_sqlite_database` `ev_615a4fd3...`）**：从 `merlic_sqlite.dll` 内嵌 Qt 资源 `:/usermanagement_template.mudb`（`@0x1cad68`, `804→11,264` B）提取并实检得到 **`6` 张业务表 + `sqlite_sequence`**（UTF-8，SQLite `3.54.1`）：`information`（默认 `("VERSION","2.1")`）、`users`（排除 `password` 列后默认 `(1,"admin",1)`）、`usergroups`（默认 `(1,"administrator",0,0,NULL,0)`）、`user_usergroup`（`(1,1)`）、`usergroup_viewaccess`（`(1,0,2)`）、`user_preferences`（`0` 行）。同时运行态模块快照（`ev_c3087118...`）证实 `merlic_rte.exe` 进程运行期也会加载 `merlic_sqlite.dll`。完整单表 Evidence ID 见 [运行态协议实测文档](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md) `§3.2`。
+- `[未知项]` 本次未通过 Designer 创建真实账户，未提取或分析 `password` 列内容、哈希算法与盐值字节（仅在字符串预扫中见标识符 `salt1`）。
 - `[未知项]` 本机无原生反编译引擎，未反编译 `merlic_sqlite.dll` 内 `sqlpp11` 查询语句及 Qt 插件元数据 JSON。

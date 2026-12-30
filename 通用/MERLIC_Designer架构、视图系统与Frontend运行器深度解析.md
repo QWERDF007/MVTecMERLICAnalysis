@@ -111,7 +111,8 @@ sequenceDiagram
 
 ---
 
-## 5. 诚实边界
+## 5. 运行态实测补充与诚实边界
 
-- `[未知项]` 本次未启动独立 `merlic_frontend.exe` 连接本地运行中 Creator/RTE 实例（仅做了 REA 全套静态取证与进程内 Designer 双样本 UIA 抓拍），因此运行态 `thrift` 通信帧格式与 `QQuickView` 运行期切换细节未动态抓包。
+- **`[观测事实]`（运行态实测，详见 [运行态协议实测文档](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md) `§4.1`）**：已启动独立 `merlic_frontend.exe`（PID `35932`, `ev_98461dd0...` / `observe_native_ui` `ev_00d076fd...`）经 `merlic_directory_agent.exe` 的 `ws://127.0.0.1:18080/instances/rt-ipc-probe/fe/svr` 代理连接隔离 `merlic_rte.exe`；实证具名线程 **`MerlicClientWorkerThread`**、`Thrift 0.25.0` 协议类（`TBinaryProtocolT` + `TBufferedTransport` + `TMultiplexedProtocol` + `MerlicProvider_{acquireWriteLock,releaseWriteLock,releaseWriteLockAndSave}_pargs`）、`Ready → Preoperational → FrontendAccess` 双跳写锁切换，以及 `Queried runtime data.` / `Queried ROI data.` **`46.5–52.0 ms`** 交替轮询节拍（对应 `CycleTime=50 ms`）。
+- `[未知项]` 本轮未执行提权抓包（`PktMon.exe`），故 WebSocket 内 `Thrift` 二进制帧载荷字节流未逐帧解包。
 - `[未知项]` Designer 内 `CPropertyWidget` 对未在 37 份示例中出现的 `MERLICRadioButtonGroup` / `MERLICLanguageComboBox` 等属性键可能还包含额外 `<property name="...">` 键名。

@@ -125,5 +125,6 @@ flowchart LR
 ## 5. 证据边界汇总
 
 - **直接观测事实**：`read_barcode.mvapp`（`ev_197eee94...`）与 `verify_chip_number.mvapp`（`ev_f2b4e4d1...`）REA 内容寻址清单及 `<Interface>` XML、全部 9 个 `.mrcp` JSON、`InterfaceParametersDock` 实机双 `QTreeView` 截图、`19` 种 IEC 61131 标量 + `Image`（3 格式）与数字 I/O 仅 `BOOL` 限制、扩展图像存储按图计数规则。
-- **机制级推断**：扩展图像存储内部在 `merlic_rte.exe` 中可能使用嵌入式数据库/序列化文件实现持久化（手册称“图像存储数据库”），且与阶段 1/7 预见的 `merlic_sqlite.dll` 或 `HSerializedItem` 有关联可能（待阶段 7 `G3.3` 交叉验证）。
-- **未知项**：`.mrcp` 中引用**采集序列**时的精确 JSON 键名（9 个官方 `.mrcp` 样本均未包含采集序列字段）；扩展图像存储磁盘数据库文件的具体格式与表结构（未在本地开启实测运行 `merlic_rte.exe`）。
+- **机制级推断**：扩展图像存储内部在 `merlic_rte.exe` 中由自身静态链接的 `sqlpp11@0.66` / SQLite 承担（独立于 `.mudb` 用户管理库）。
+- **运行态实测补充（REA `7.2.0` `inspect_sqlite_database` `ev_25cb4c77...`）`[观测事实]`**：隔离启动 `merlic_rte.exe` 后实证 `LocalImageStorePath` 应为**完整 `.db` 文件路径**（并非目录）；新建的 `ext_images.db`（`8,192` B，UTF-8，SQLite `3.54.1`）仅包含 **`1` 张表**：`CREATE TABLE image_pool ("id" INTEGER PRIMARY KEY, "unique_id" INTEGER NOT NULL, image BLOB NOT NULL)`（无索引/视图/触发器），详见 [运行态协议实测文档](./运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md) `§3.1`。
+- **未知项**：`.mrcp` 中引用**采集序列**时的精确 JSON 键名（9 个官方 `.mrcp` 样本均未包含采集序列字段）；因 `observability_*.mvapp` 无图像导出组件，`image_pool.image` BLOB 内部字节编码与满载 FIFO 淘汰 SQL 仍未触发观测。

@@ -1,8 +1,8 @@
 # MERLIC 26.10 逆向与架构分析仓库
 
 > **分析基线**：`D:\wt\MVTec\MERLIC-26.10`（`merlic_creator.exe` `79,586,168` B，SHA-256 `fa753a1e...`，HALCON `26.05.0.1`）  
-> **覆盖范围**：通用机制 **`22` 个专题 + `R2` SDK 专题（落盘 `21` 篇 `.md`，其中 `G1.1–G1.3` 合篇）** · 内建工具 **`105 / 105`**（`102` 个 `.mvtool` + `3` 个内置非 `.mvtool`；另 `Group` 为流程编排结构容器）  
-> **当前状态**：**第一轮 8 阶段探索 + 第二轮 `A0–A9` 审核重构 + 第三轮 `R0–R5` 深度复审补漏已全部收官**（`105 / 105` 工具达成 **`1 工具 = 1 独立 .md + 正文独立铺图（禁入表格）+ 四类 Mermaid 图`**，`PROC_MISS=0/578`、`PORT_MISS=0/1200`、`ENUM_MISS=0/698`、`DIR_GAPS=0/14`、`GEN_NO_MMD=0`、`UNDER_135L=0`、REA `391` 条记录 `203/203` 证据链完整闭合）。
+> **覆盖范围**：通用机制 **`22` 个专题 + `R2` SDK 专题 + 运行态 IPC 实测专题（落盘 `22` 篇 `.md`，其中 `G1.1–G1.3` 合篇）** · 内建工具 **`105 / 105`**（`102` 个 `.mvtool` + `3` 个内置非 `.mvtool`；另 `Group` 为流程编排结构容器）  
+> **当前状态**：**第一轮 8 阶段探索 + 第二轮 `A0–A9` 审核重构 + 第三轮 `R0–R5` 深度复审补漏 + 第四轮运行态协议与 IPC 实测已全部收官**（`105 / 105` 工具达成 **`1 工具 = 1 独立 .md + 正文独立铺图（禁入表格）+ 四类 Mermaid 图`**，`PROC_MISS=0/578`、`PORT_MISS=0/1200`、`ENUM_MISS=0/698`、`DIR_GAPS=0/14`、`GEN_NO_MMD=0`、`UNDER_135L=0`、REA `7.2.0` **`422`** 条记录 `unknowns=0`）。
 
 ---
 
@@ -11,12 +11,12 @@
 | 指标 | 实测值 | 说明 |
 | :--- | :---: | :--- |
 | 独立单工具文档 / 合并专题残留 | **`105 / 105`**（`MERGED=0`） | `102` `.mvtool`（`SHA_BAD=0`、`SIZE_BAD=0`、`578` 过程 / `1,200` 端口 / `698` 枚举零遗漏）+ `3` 内置 |
-| 正文贴图 / 表格内嵌图 | **`366`** 张（**`TABLE_IMGS=0`**） | `105/105` 工具均含正文图，零断图、零孤儿图（含 `R3` `4` 张通用截图 + `R4` `7` 张边界实测图） |
-| Mermaid 图表 / 时序图 / HTML 标签 | **`457`** 块 / **`112`** 块时序 | **`BAD_TYPES=0`**、**`HTML_ERRS=0`**、**`GEN_NO_MMD=0`**（`21/21` 通用文档均含图） |
-| 链接 / 围栏 / 敏感泄露 | **`MD=151`** / 全 **`0`** 异常 | `BROKEN=0`、`ORPHAN=0`、`FENCE=0`、`LEAKS=0`、`UNDER_135L=0`（注：`STALE=1` 为根目录历史计划对照文本 `deep_reaudit_gap_plan.md`） |
+| 正文贴图 / 表格内嵌图 | **`371`** 张（**`TABLE_IMGS=0`**） | `105/105` 工具均含正文图，零断图、零孤儿图（含 `R3` `4` 张、`R4` `7` 张及运行态实测 `5` 张） |
+| Mermaid 图表 / 时序图 / HTML 标签 | **`461`** 块 / **`114`** 块时序 | **`BAD_TYPES=0`**、**`HTML_ERRS=0`**、**`GEN_NO_MMD=0`**（`22/22` 通用文档均含图） |
+| 链接 / 围栏 / 敏感泄露 | **`MD=152`** / 全 **`0`** 异常 | `BROKEN=0`、`ORPHAN=0`、`FENCE=0`、`LEAKS=0`、`UNDER_135L=0`（注：`STALE=1` 为根目录历史计划对照文本 `deep_reaudit_gap_plan.md`） |
 | 安装目录覆盖度（`audit_install_coverage.ps1`） | **`DIR_GAPS=0/14`** | `EXE=19`、`CORE_DLL=34`、`MVAPP=37`、`INTERNAL=13` 全部 **`UNLISTED=0`** |
 | 符号校验（HALCON / `Me_*`） | **`UNKNOWN_ME=0`** | `CPP: 134/135`、`C_EXPORT: 96/106`、`SNAKE_OPS: 134/199`（`REAL_MISS=1` 为示例名）；`11` 项 `UNKNOWN_HALCON` 已逐条归因 |
-| REA 会话完整性 / 隔离实测 | **`391` 记录（`203/203` 链）** | `missing=0`、`unknowns=0`、`REMAINING_GUI=0`、`R4` `INSTALL_DIFF=0` |
+| REA 会话完整性 / 隔离实测 | **`422` 记录（`unknowns=0`）** | `missing=0`、`REMAINING_GUI=0`、`R4` `INSTALL_DIFF=0`（含 REA `7.2.0` 新增 `31` 条运行态与 SQLite/进程证据） |
 | `Group` 流程编排容器核对 | 已核验 | 非 `.mvtool` 容器节点（`create_image_with_overlays.mvapp`），不计入 `105` |
 
 ---
@@ -28,10 +28,10 @@
 | [探索进度与缺口总表.md](./探索进度与缺口总表.md) | 总控进度、`105` 工具总清单、通用 `22` 专题 + `R2` SDK 索引、`A0–A9` 与 `R0–R5` 审核进度 |
 | [deep_reaudit_gap_plan.md](./deep_reaudit_gap_plan.md) | 第三轮深度复审与查缺补漏分阶段计划（`R0–R5`） |
 | [audit_verification_plan.md](./audit_verification_plan.md) | 第二轮全量 `105` 工具审核重构计划（历史基线快照） |
-| [附录/REA与实机取证台账.md](./附录/REA与实机取证台账.md) | 阶段 1–8、`A0–A9` 及 `R2–R4` 全部 `rea-agents` v6.10.1 Evidence ID 与实机 UIA 台账 |
+| [附录/REA与实机取证台账.md](./附录/REA与实机取证台账.md) | 阶段 1–8、`A0–A9`、`R2–R4` 及运行态 IPC 实测全部 `rea-agents`（至 `7.2.0`）Evidence ID 与实机 UIA 台账 |
 | [附录/单工具分析文档标准模板.md](./附录/单工具分析文档标准模板.md) | 统一的 8 节金标准模板、四类图规范与**正文铺图（禁入表格）**铁律 |
 | [附录/全量工具审核差异汇总报告.md](./附录/全量工具审核差异汇总报告.md) | 由只读审计脚本自动生成的 `105` 工具基线差异工单与修复台账 |
-| [通用/](./通用/) | **`21` 篇 `.md`** 通用子系统与 SDK 深度解析（含 `G1.1–G1.3` 合篇及 [Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md](./通用/Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md)） |
+| [通用/](./通用/) | **`22` 篇 `.md`** 通用子系统、SDK 与运行态 IPC 实测深度解析（含 `G1.1–G1.3` 合篇、[Communicator_SDK...md](./通用/Communicator_SDK、通信插件源码示例与REST多语言客户端架构深度解析.md) 及 [运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md](./通用/运行态协议实测_REST_ZMQ_UDS_双SQLite与OTLP观测全解析.md)） |
 | [工具/](./工具/) | 按 MERLIC 官方 `Tool_reference` 顶层分类组织的全部 `105` 工具文档与家族总览 |
 
 ### 工具顶层分类（对齐官方 `Tool_reference`）
