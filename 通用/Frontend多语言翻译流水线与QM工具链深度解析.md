@@ -53,6 +53,7 @@ flowchart LR
 
 ---
 
-## 4. 诚实边界
+## 4. 实测闭环与诚实边界
 
-- `[未知项]` 本次未在 Designer 中实机触发 `导出翻译文件 (.ts)` / `导入翻译文件 (.ts)`（避免写入本地磁盘或修改示例 `.mvapp`），故未实证 Designer 内部是调用外部 `lupdate.exe`/`lrelease.exe` 子进程还是进程内 XML/QM 序列化器。
+- **`[观测事实]`（`EXT.AI2` 闭环原未知项）**：已在沙箱副本 `e3_i18n.mvapp` 中完整跑通 CLI `lupdate.exe → lrelease.exe`（`.qm` Chunk 与 `widgets_complete_*.qm` 完全一致）、Designer 导出/导入 `.ts`（证实**导出派生 `lupdate.exe`** [PID `34720`/`36856`] 扫描 `%LOCALAPPDATA%\Temp\MERLIC_<user>\<pid>_merlic\res\mvappContent\`，标准语种 `6,878 B / 23 msgs` vs 非标准 `af` `31,879 B / 100 msgs`；**导入派生 `lrelease.exe`** [PID `33396`/`32512`]，并在 `.mvapp` 中**同时内嵌 `.ts` 与 `.qm`**），以及隔离 `merlic_frontend.exe`（PID `23180`，`ev_3d997218...`）**无重启热切**（含前后对比图）。另记录 UI 拼写瑕疵 **`"Selected Laguages"`**。详见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](./运行期边界_AI2后端实测与多语言流水线深度解析.md)。
+- `[未知项]` 单文件连续自动化导入后，`Frontend@_de_DE.qm`（`846 B`）已存在于临时目录但未注册至 `e3_i18n.mvapp` `<translations>` 节点，待区分异步竞态或 Designer 缺陷。

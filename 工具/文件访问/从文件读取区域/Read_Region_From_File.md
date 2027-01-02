@@ -12,9 +12,9 @@
 
 | 证据类别 | 实证范围 |
 | :--- | :--- |
-| **`[观测事实]`** | `Read_Region_From_File.mvtool` 全部 `4` 个公开过程与 `<docu>`；`tools_zh_CN.qm` 全量 `5` 词条；双语手册与 `quick_info`（均支持 `.hobj` / `.reg`）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读实机面板 `a8b_rrf_default.png`；**阶段 `R4` 隔离沙箱双格式回读实测**：成功回读 `Write_Region_To_File` 产出的 `r4_ne2.hobj`（`2,293` B，REA `ev_cd4a5599...`）与 `r4_ne2.reg`（`2,232` B，REA `ev_41117e43...`），下游 `#94`/`#95` 均验收 **`3` 区域**、`特征值=[26496.0...`、`Tool_State=[0; 确定]`（`r4_rrf_reg_loopback.png`）；空 `r4_test.hobj`（`19` B，`ev_e9e07460...`）与 `0` B `r4_test.reg` 回读亦返回 `[0; 确定]`。 |
+| **`[观测事实]`** | `Read_Region_From_File.mvtool` 全部 `4` 个公开过程与 `<docu>`；`tools_zh_CN.qm` 全量 `5` 词条；双语手册与 `quick_info`（均支持 `.hobj` / `.reg`）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读实机面板 `a8b_rrf_default.png`；**阶段 `R4` 隔离沙箱双格式回读实测**：成功回读 `r4_ne2.hobj`（`2,293` B，`ev_cd4a5599...`）与 `r4_ne2.reg`（`2,232` B，`ev_41117e43...`），`#94`/`#95` 均验收 **`3` 区域**、`[26496.0...`、`[0; 确定]`；**阶段 `EXT.AI2` 非区域 `.hobj` 报错实证**：传入 `byte` 图像文件 `non_region_img.hobj`（`191,504` B）返回 **`Tool_State=100`**（`Error when reading region from file '%1'`，**保留**原失败路径于 `Current_File_Name`），日志精确抛出 **`Error #5279 (21000)`**（行 `41`: `Unexpected object detected`）（详见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](../../../通用/运行期边界_AI2后端实测与多语言流水线深度解析.md)）。 |
 | **`[机制级推断]`** | `<xb>` 过程体内部通过 `FileExists` 检查路径存在性，再按扩展名调用 `ReadRegion`（`.reg`）或 `ReadObject`（`.hobj`）反序列化 HALCON 游程编码区域。 |
-| **`[未知项]`** | 全部 `4` 段过程体均为 `<xb>` 加密；未实测读取 `.hobj` 中实际保存为图像/XLD 而非区域对象时的 `Tool_State` 错误文案；窄框截断显示 `[26496.0...`（未保存获得 3 个区域全部精确浮点面积值）。 |
+| **`[未知项]`** | 全部 `4` 段过程体均为 `<xb>` 加密；未保存获取 `r4_ne2` 3 个区域全部精确浮点面积值。 |
 
 ---
 

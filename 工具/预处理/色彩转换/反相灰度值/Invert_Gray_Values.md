@@ -9,10 +9,10 @@
   - `.mvtool` 明文 `<interface>`/`<docu>` 契约与 `2` 个过程签名。
   - 复用 `halconcpp.dll` 导出表（`ev_e6de4b7c7604209c0d7c97c760c0635a533b2e1181830d45bbd074cdbc1a2f4b`）与 `classify_pills.mvapp`（`ev_5b1492e6a9642e2f51ce7f1a4979d2069662b0ab51a0c17a667bca72252d5e35`）。
   - **重大实机发现**（`a7a_igv_live.png`，`168` 节点，`Tool_State=[0; 确定]`，**`0.57 毫秒`**）：尽管 `.mvtool` `<docu>` 将 `Image` 和 `Inverted_Image` 均标为 `multichannel="false"`，实机直连 `classify_pills.mvapp` 3 通道 RGB 彩图时**直接逐通道反相并输出彩色负片**（蓝白胶囊变为棕黄胶囊、黑底变白底）。
-  - **阶段 `R4` 非 8 位像素类型隔离实测**（`t2_invert_v4.mvapp`，基于 `check_correct_filling_in_3d_height_images.mvapp` 串联 `Get_Image_Properties`）：直连 `#30` 原始 `640×480` 单通道视差图（`像素类型` 显示 `ui...`）经 `#93` 反相后输出仍为 `640×480` 单通道 `ui...`（`uint2`，`1.31 ms` / 属性 `0.24 ms`，`[0; 确定]`）；直连 `#34 Level_Surface` 浮点高度图（`46x×35x` 单通道）经 `#90` 反相后输出仍为单通道 `re...`（`real`，`0.56 ms` / 属性 `0.26 ms`，`[0; 确定]`）——**证实 `<docu>` 标注 `Inverted_Image` 仅 `byte` 已明显失实**。
+  - **阶段 `R4` + `EXT.AI2` 全 `7/7` 像素类型隔离实测**：`R4`（`t2_invert_v4.mvapp`）实证保留 `uint2`（`ui...`，`1.31 ms`）与 `real`（`re...`，`0.56 ms`）；后续 `EXT.AI2` 借助明文 `Gen_Typed_Image.hdpl` + `Probe_Tuple_Img.hdpl` 连续 `3` 帧实测 **`int1`/`int2`/`int4`/`int8`** 全部原类型保留（帧 1：`int1` 下界钳位 **`[-127, -13]`**，`int2/4/8` 精确取反 **`[-194, -13]`**，`g(10,10)=-26`；帧 2/3 `int2/4/8` `min=-199`）——叠加 RGB `byte`，**`<docu>` 标注全部 `7/7` 种像素类型均已实证，`Inverted_Image=byte` 与 `mc=false` 双重滞后**（详见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](../../../../通用/运行期边界_AI2后端实测与多语言流水线深度解析.md)）。
   - 官方 `en-us`/`zh-cn` 手册、`quick_info` 与 `tools_zh_CN.qm`（`4` 条）核验；`26.10.0` `release_notes.html` **`0`** 处点名。
-- **`[机制级推断]`**：依据 `halconcpp.dll` 导出 `InvertImage` 与实机彩图/`uint2`/`real` 负片表现，推断底层直接调用 `InvertImage`（逐通道原类型取反）。
-- **`[未知项]`**：`2` 段 `<xb>` 加密体未解密；`int1`/`int2`/`int4`/`int8` 整数有符号变体未逐一实测；属性面板 `像素类型` 窄框截断为前缀 `ui...` 与 `re...`（未抓到未截断字符串）。
+- **`[机制级推断]`**：依据 `halconcpp.dll` 导出 `InvertImage` 与实机彩图/`uint2`/`real`/`int1..8` 表现，推断底层直接调用 `InvertImage`（逐通道原类型取反）。
+- **`[未知项]`**：`2` 段 `<xb>` 加密体未解密；`R4` 属性面板 `像素类型` 窄框截断为前缀 `ui...` 与 `re...`（`int1/2/4/8` 已由 `get_image_type` 精确获取）。
 
 ## 1. 宿主与算法分工（架构视图）
 

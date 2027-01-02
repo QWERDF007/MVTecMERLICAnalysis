@@ -9,10 +9,11 @@
   - `.mvtool` 明文 `<interface>`/`<docu>` 契约、`4` 个过程签名（含 `_Init` 与 `_UpdateParams`）；`Lower_Bound`/`Upper_Bound` 默认 `'1'`（预设 `[0, 1]`），`Buffer_Size`/`Sample_Limit` 默认 `'1000'`（`1..100000`），`Smoothing` 默认 `'2'`（`min='0.00'`, `max='10.000000'`）。
   - 复用阶段 4 REA 归档 `check_saw_angles.mvapp`（`ev_cc133a13ecdf67de93eff434feda13298b1f1dd110162ca31deafe0d137943c6`）与 `halconcpp.dll`（`ev_e6de4b7c...`）。
   - **阶段 A8a 实机补拍**（`a8a_ddh_live.png`，`200` 节点，**`0.26 毫秒`**）：加载后未按 `F5`/`F6` 前，`数据值` 已显示上游 `[88.756311; 88.84463; 88.593546]`，但**全部统计输出与 `缓冲数据` 仍为空/`0.0`**——直接实证仅在显式执行期间写入缓冲区。
-  - **阶段 `R4` 隔离连续 `F6` + `Reset=1` 实测**（`t3_ddh.mvapp`，显式解隐 `Lower_Bound=88.6`、`Upper_Bound=88.8`）：`F6 #1` 写入 `3` 样本（`良百分比=66.6...`、`差百分比=33.3...`），`F6 #3` 累积至 **`当前缓冲长度=9`**（`良百分比=55.5...`、`差百分比=44.4...`）；点击 `Reset` `+` 置 `1` 后立即清空全部统计与缓冲为 `0`/空并**自动将 `重置` 复位为 `0`**；随后 `F6 #4` 重新写入 `3` 样本（`1` 良 `2` 差 → `良百分比=33.3...`、`差百分比=66.6...`）。**重大契约偏差**：`<docu>` 将 `Percent_Good`/`Percent_Bad` 标为 `integer`（`tupleType="long"`），实测输出**带小数的浮点数**！
+  - **阶段 `R4` 隔离连续 `F6` + `Reset=1` 实测**（`t3_ddh.mvapp`，显式解隐 `Lower_Bound=88.6`、`Upper_Bound=88.8`）：`F6 #1` 写入 `3` 样本（`良百分比=66.6...`、`差百分比=33.3...`），`F6 #3` 累积至 **`当前缓冲长度=9`**（`良百分比=55.5...`、`差百分比=44.4...`）；点击 `Reset` `+` 置 `1` 后立即清空全部统计与缓冲为 `0`/空并**自动将 `重置` 复位为 `0`**；随后 `F6 #4` 重新写入 `3` 样本（`1` 良 `2` 差 → `良百分比=33.3...`、`差百分比=66.6...`）。
+  - **阶段 `EXT.AI2` 满载 FIFO 滑窗、平滑降采样与全精度 XML 实证**（`e1_ddh_fifo.mvapp` / `e1_ddh_smooth.mvapp`，设 `Buffer_Size=5, Lower_Bound=88.6, Upper_Bound=88.8` 连续 `3× F6` 注入 `9` 样本并保存读 XML）：**`Current_Buffer_Length=[int:5]`**（精确 FIFO 淘汰最旧 `4` 样本）；**`Percent_Good=[real:40]` / `Percent_Bad=[real:60]`**（**实证 XML 存储类型为 `real` 而非 `<docu>` 标注的 `integer`**！）；`Smoothing=0, Sample_Limit=5` 时 `Processed_Buffer_Data == Buffer_Data`（`5` 元素），切换 **`Smoothing=3, Sample_Limit=3`** 后 `Processed_Buffer_Data` 平滑降采样为 **`3` 元素** `[88.73030853271484, 88.68510437011719, 88.56713104248047]` 且不改变原始 `Buffer_Data` 与统计量（详见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](../../../通用/运行期边界_AI2后端实测与多语言流水线深度解析.md)）。
   - 官方 `en-us`/`zh-cn` 手册、`quick_info` 与 `tools_zh_CN.qm`（`19` 条）核验；`26.10.0` `release_notes.html` **`0`** 处点名。
 - **`[机制级推断]`**：依据输出指标与 `halconcpp.dll` 导出 `TupleMean`、`TupleMedian`、`TupleMin`、`TupleMax`、`TupleDeviation`，推断环形缓冲满后按 FIFO 淘汰最旧样本，再计算统计量、浮点良品率并可选执行高斯平滑与等距降采样。
-- **`[未知项]`**：`4` 段 `<xb>` 加密体未解密；未实测 `Buffer_Size` 满载溢出滑窗淘汰瞬间的精确边界与 `Smoothing`/`Sample_Limit` 非默认值曲线；面板窄框截断显示 `66.6...`/`55.5...`/`44.4...`/`33.3...`（未保存获得完整小数位）。
+- **`[未知项]`**：`4` 段 `<xb>` 加密体未解密（`Processed_Buffer_Data` 疑似经 IEEE-754 `float32` 计算再升双精度存储 `[机制级推断]`）。
 
 ## 1. 宿主与算法分工（架构视图）
 

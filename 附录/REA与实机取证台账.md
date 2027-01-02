@@ -717,3 +717,27 @@
 | `MERLICDefinedOperators.hdpl`（对照基准） | `62,430` | `498ecf5a39203919a7a5a49fe9f52f4b1477151d7f5ea5ac935bccd8f7f6dacc` |
 | `MERLICDefinedOperatorsRemoteDebugWrapper.hdpl`（对照基准） | `62,870` | `249606f178d7e422b1b375ffd18fd5bec05c772a7662e999ace0768eefd94037` |
 | `Check_Wafer.hdpl` / `ConvertTool.py` | `6,150` / `6,295` | `f25a8a993bba7400...` / `7f992a4cd67de328...` |
+
+---
+
+## REA `7.2.0` §15.4 边界、AI² 后端与多语言实测补采台账（`EXT.AI2` 增量 `6` 条，`unknowns=0`） `[观测事实]`
+
+> 说明：本轮基于 `rea-agents` **`7.2.0`** 导出 `merlic_26_10_rea_bundle_v72_ext.json`（`5,795,672` B，SHA-256 `e337a66c85832edd77f4bf7ff65e72d05ff81142db840b8cd415166933cfea1c`，共 **`25`** 条记录 = 复用会话内 `DEV.DBG` `19` 条 + 本专题新增 **`6`** 条，`unknowns=0`）。完整解读见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](../通用/运行期边界_AI2后端实测与多语言流水线深度解析.md)。
+
+| 目标 | 操作 | Evidence ID（parent / summary） | 核心实证 |
+| :--- | :--- | :--- | :--- |
+| `hAI2ibTensorRT.dll`（`3,742,072` B） | `inspect_file_strings` | `ev_eb5e5425489ec6f07e7fc12bdd71d9a4480ae23dc7d1dc09489992a61efb1e01`<br>summary `ev_6e124248cea826ddaa1b9259c18440fbe2e4f47309c28e0595780c69cc270a82` | `7,973` 字符串；确认 `thirdparty/cuda12_8` 与预加载/延迟加载 DLL 清单 |
+| `hAI2OpenVINO.dll`（`3,561,336` B） | `inspect_file_strings` | `ev_510170627dbc1d65ad147f6a20730743e6553cbaafdfb8a2de7be954fe42f843`<br>summary `ev_fd5aef6091290a62a79b4070536a6bf557576100b2687600096a3723bf3f8da6` | OpenVINO 适配层字符串增量基线 |
+| `merlic_creator.exe`（PID `15160`，`classify_pills.mvapp`） | `sample_windows_process` | `ev_9b10cef746d64aeb0432bbf97089383d8053966ebd2319846367654eca1a0d15` | `256` 模块（`+41`）/ `205` 线程 / `2,067` 句柄 / `4.24 GiB` Priv / `4.87 GiB` WS；**`25` 个 AI²/DL DLL 在 `auto` 加载态提前映射**（零 `TimesAI`/`cuda-11` 串扰） |
+| `merlic_frontend.exe`（PID `23180`，热切态） | `sample_windows_process` | `ev_3d997218d9b1bcc274b788a01b28b436dee5704befad0404c5eb23ff46c21d26` | `152` 模块（`0` 第三方）/ `52` 线程 / `770` 句柄 / `198.1 MiB` Priv / `193.1 MiB` WS；无 HALCON/AI²/ZMQ 依赖 |
+
+### 新增正文截图与模型哈希（`通用/images/ext_*.png`，`4` 张）
+
+| 文件名 | 大小 (B) | SHA-256 |
+| :--- | ---: | :--- |
+| `ext_ddh_fifo_smoothing.png` | `91,541` | `fcf9045b416161a86245a981a6be64c31a461dbbbada9f7a20e3082f00cc10aa` |
+| `ext_ai2_classify_rtx4080.png` | `489,281` | `f6acd6fb9991039ed553faaa9a9d0cb0aea7224f1bdf4a065aaa904e49ae93ff` |
+| `ext_i18n_frontend_before.png` | `251,452` | `d58a427d2a1072c00e64b2147c242be99d57624f54fa84ef094d121036bff97c` |
+| `ext_i18n_frontend_after.png` | `261,294` | `fa8c9a55a1a257ec525cb1b47d97904ccd1d95b4f4456275ae315a7e7e59c317` |
+| `pill_classifier.hdl`（模型基准） | `3,022,529` | `41cf40827c9e6eadaf6114541d88c4fb2b7ab6da0cebab5406ea277b4b64f471` |
+| `segment_pill_defects.hdl`（模型基准） | `10,702,001` | `a6fbe1ae87211174d657cc446fa2a9f5d16142b492d7713fdf14ad4d1bd07974` |

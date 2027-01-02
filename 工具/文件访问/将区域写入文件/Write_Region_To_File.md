@@ -12,9 +12,9 @@
 
 | 证据类别 | 实证范围 |
 | :--- | :--- |
-| **`[观测事实]`** | `Write_Region_To_File.mvtool` 全部 `3` 个公开过程（无 `_Init`）与 `<docu>`；`tools_zh_CN.qm` 全量 `7` 词条；双语手册与 `quick_info`（均警示“插入工具后立即写入文件”）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读面板 `a8b_wrf_default.png`；**阶段 `R4` 隔离沙箱双格式实测**：`Create_Directories=1` 自动建目录，空区域写出 `r4_test.hobj`（`19` B，REA `ev_e9e07460...`，熵 `2.0785`）与 `r4_test.reg`（`0` B，`[0; 确定]`）；接入 `#80 Separate Clusters` 非空区域（`3` 区域）写出 `r4_ne2.hobj`（`2,293` B，REA `ev_cd4a5599...`，熵 `5.5202`）与 `r4_ne2.reg`（`2,232` B，REA `ev_41117e43...`，熵 `5.4038`），经 `Read_Region_From_File` + `Evaluate_Regions` 回读一致（`r4_wrf_hobj_loopback.png`）。 |
+| **`[观测事实]`** | `Write_Region_To_File.mvtool` 全部 `3` 个公开过程（无 `_Init`）与 `<docu>`；`tools_zh_CN.qm` 全量 `7` 词条；双语手册与 `quick_info`（均警示“插入工具后立即写入文件”）；`halconcpp.dll`（`ev_e6de4b7c...`）导出核验；`26.10.0` `release_notes.html` `0` 点名；Creator 只读面板 `a8b_wrf_default.png`；**阶段 `R4` 隔离沙箱双格式实测**：`Create_Directories=1` 自动建目录，空区域写出 `r4_test.hobj`（`19` B，REA `ev_e9e07460...`，熵 `2.0785`）与 `r4_test.reg`（`0` B，`[0; 确定]`）；非空 `#80` 写出 `r4_ne2.hobj`（`2,293` B，`ev_cd4a5599...`）与 `r4_ne2.reg`（`2,232` B，`ev_41117e43...`）；**阶段 `EXT.AI2` 缺目录报错实证**：`Create_Directories=0` 且父目录 `missing_dir_xyz` 缺失时返回 **`Tool_State=100`**（`Could not write region file "%1".`、`Current_File_Name=""`），日志精确抛出 **`Error #5215 (21000)`**（行 `19`: `Error while opening the file`）；另于重新加载 `.mvapp`（未执行 `F6`）时记录 `INFO: The MVApp must be executed to write the file.`（详见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](../../../通用/运行期边界_AI2后端实测与多语言流水线深度解析.md)）。 |
 | **`[机制级推断]`** | `<xb>` 过程体内部在 `Create_Directories=1` 时调用 `MakeDir` 递归建目录，随后按 `.hobj`/`.reg` 扩展名调用 `WriteObject` 或 `WriteRegion` 持久化输入 `Region`（`r4_ne2.hobj` 比 `r4_ne2.reg` 多 `61` B 且末尾 20 B 载荷完全相同，证实两者共享底层游程编码数据而 `.hobj` 外包 `HOBJ\x00\x03` 容器头尾）。 |
-| **`[未知项]`** | 全部 `3` 段过程体均为 `<xb>` 加密；未实测 `Create_Directories=0` 时目标父目录缺失返回的 `Tool_State` 错误码，亦未实测无写权限路径报错文案。 |
+| **`[未知项]`** | 全部 `3` 段过程体均为 `<xb>` 加密；未实测无写权限目录（只读 ACL）报错文案。 |
 
 ---
 

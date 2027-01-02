@@ -183,8 +183,9 @@ flowchart TB
 
 ---
 
-## 6. 诚实边界与未解项
+## 6. 诚实边界与运行期实测回填
 
+- **`[观测事实]`（`EXT.AI2` 实机补测）**：已在 **RTX 4080 + Intel UHD 770 + i7-12700K** 主机完成 `5` 设备枚举、`25` 帧稳态基准、显存监控与 REA `7.2.0` `sample_windows_process`（`ev_9b10cef7...`）：仅加载 `classify_pills.mvapp`（`auto`）即触发全部 **`25` 个 AI²/DL DLL 提前映射**（Private 增至 `4.24 GiB`，`nvinfer_builder_resource_10.dll` 占 `1.67 GiB`）；`TensorRT float16` 在 `pill_classifier.hdl` / `segment_pill_defects.hdl` 分别达到 **`0.332 ms`（`8.30×`）** 与 **`1.401 ms`（`58.06×`）**（峰值 VRAM `2,115 MiB`），原生 CUDA GPU 不支持 `float16`（`#1302`）。完整表格与图表见 [运行期边界_AI2后端实测与多语言流水线深度解析.md](./运行期边界_AI2后端实测与多语言流水线深度解析.md)。
 - `[未知项]` 本机无原生反编译引擎，且 `halcondl.dll`/`hAI2*` 未做动态插桩，因此 `HAI2Plugin` / `HAI2CallbackFuncs` 结构体精确字段布局、`nvinfer_10.dll` 中 `10.12.0.36-12.9` 与目录名 `cuda12_8` 的构建兼容细节、以及 `merlic_creator.exe` 运行期是否动态查询电源方案均未观测。
-- `[未知项]` 本机测试环境为试用态且实机运行均以默认 `Processing_Unit=auto` 观测，未实机切换测试 `TensorRT(TM)` / `OpenVINO(TM)` 量化（`float16`）加速性能差异与 VPU `setupvars.bat` 路径。
+- `[未知项]` 仍未在本机实测 Intel NPU / Movidius VPU `setupvars.bat` 路径与 TensorRT `int8` 校准量化。
 - `[观测事实]` AI² 覆盖的 **7 个深度学习工具**为 `T6` 全部 6 工具 + `T5` 的 `Read_Text_And_Numbers_With_Deep_Learning`（详见 [深度学习AI族工具总览与HDLMODEL模型体系专题解析.md](../工具/处理/深度学习AI/深度学习AI族工具总览与HDLMODEL模型体系专题解析.md) 与 [OCR双工具对比与模型格式专题解析.md](../工具/处理/读取/OCR双工具对比与模型格式专题解析.md)）。
